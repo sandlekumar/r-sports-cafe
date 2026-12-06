@@ -28,10 +28,11 @@ export default function Philosophy() {
     const section = sectionRef.current;
     if (!section) return;
 
+    const isMobileView = typeof window !== 'undefined' ? window.innerWidth < 768 : false;
     let imgObserver;
     let sketchObserver;
 
-    // Use gsap.context for scoped cleanup — only THIS component's triggers are killed on unmount
+    // Use gsap.context for scoped cleanup â€” only THIS component's triggers are killed on unmount
     const ctx = gsap.context(() => {
 
       // Image Entrance: zoom out from 1.25 -> 1.0 (slow zoom)
@@ -45,18 +46,19 @@ export default function Philosophy() {
         }, { threshold: 0.1, rootMargin: '100px' });
         imgObserver.observe(imageContainerRef.current);
 
-        // Subtle parallax scroll for the image
-        gsap.to(imageRef.current, {
-          yPercent: -15, ease: 'none',
-          scrollTrigger: {
-            trigger: imageContainerRef.current,
-            start: 'top bottom', end: 'bottom top', scrub: true,
-          },
-        });
+        // Subtle parallax scroll for the image (desktop only â€” mobile GPU can't handle scrub repaints)
+        if (!isMobileView) {
+          gsap.to(imageRef.current, {
+            yPercent: -15, ease: 'none',
+            scrollTrigger: {
+              trigger: imageContainerRef.current,
+              start: 'top bottom', end: 'bottom top', scrub: true,
+            },
+          });
+        }
       }
 
       // Sketch background: fade in on enter + slow parallax drift
-      const isMobileView = window.innerWidth < 768;
       if (sketchRef.current) {
         gsap.set(sketchRef.current, { opacity: 0, y: 40 });
         sketchObserver = new IntersectionObserver(([entry]) => {
@@ -69,15 +71,17 @@ export default function Philosophy() {
         }, { threshold: 0, rootMargin: '300px' }); // trigger early
         sketchObserver.observe(section);
 
-        gsap.to(sketchRef.current, {
-          yPercent: isMobileView ? -6 : -18, ease: 'none',
-          scrollTrigger: { trigger: section, start: 'top bottom', end: 'bottom top', scrub: 1.5 },
-        });
+        if (!isMobileView) {
+          gsap.to(sketchRef.current, {
+            yPercent: -18, ease: 'none',
+            scrollTrigger: { trigger: section, start: 'top bottom', end: 'bottom top', scrub: 1.5 },
+          });
+        }
       }
 
       // Staggered reveal for metadata, story, and footer are now handled by IntersectionObserver (useRevealOnScroll)
 
-    }, section); // scoped to this section — won't kill other components' triggers
+    }, section); // scoped to this section â€” won't kill other components' triggers
 
     return () => {
       ctx.revert();
@@ -92,7 +96,7 @@ export default function Philosophy() {
       className="relative min-h-[100dvh] bg-sandalBg text-darkText py-24 md:py-48 px-6 sm:px-12 md:px-24 overflow-hidden border-t border-borderGlass flex flex-col justify-center select-none"
       id="philosophy"
     >
-      {/* ── Sketch Collage Background ──────────────────────────────────────── */}
+      {/* â”€â”€ Sketch Collage Background â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
       <div className="absolute inset-0 w-full h-full pointer-events-none select-none overflow-hidden z-0">
         <img
           ref={sketchRef}
@@ -174,16 +178,17 @@ export default function Philosophy() {
               ref={imageRef}
               src={luxuryInterior}
               alt="Elite luxury sports cafe modern minimalist design interior"
+              loading="lazy"
               decoding="async"
-              className="w-full h-[120%] object-cover absolute top-0 left-0 will-change-transform scale-125 no-premium"
+              className="w-full h-[120%] object-cover absolute top-0 left-0 will-change-transform md:scale-125 no-premium"
             />
           </div>
 
           {/* Short Philosophy Statement and Trust Section */}
-          <div ref={statementRef} className="reveal-up premium-box p-6 md:p-8 rounded-[24px] bg-white/40 backdrop-blur-md border border-white/60 space-y-8" style={{ '--delay': '0.3s' }}>
+          <div ref={statementRef} className="reveal-up premium-box p-6 md:p-8 rounded-[24px] bg-white/95 md:bg-white/40 backdrop-blur-none md:backdrop-blur-md border border-white/60 space-y-8" style={{ '--delay': '0.3s' }}>
             <div className="space-y-4">
               <p className="font-sans font-medium text-[16px] md:text-[18px] text-darkText/95 leading-relaxed">
-                Located in Caldwell Colony, Thoothukudi, R Sports & Cafe brings together a well-maintained sports turf and a premium cafe experience in one place.
+                Located opposite Annammal College on Thiruchendur Road, Thoothukudi, R Sports & Cafe brings together a well-maintained sports turf and a premium cafe experience in one place.
               </p>
               <p className="font-sans font-medium text-[16px] md:text-[18px] text-darkText/95 leading-relaxed">
                 Whether you're planning a game with friends, looking for a cafe to relax, meeting your family for dinner or celebrating something special — make it R.

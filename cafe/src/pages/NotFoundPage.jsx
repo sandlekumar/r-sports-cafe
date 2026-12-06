@@ -12,6 +12,7 @@ export default function NotFoundPage() {
       <SEO
         title="404 - Page Not Found | R Sports & Cafe"
         description="The page you are looking for does not exist."
+        noindex={true}
       />
       
       {/* Background Ambience */}

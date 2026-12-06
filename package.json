@@ -1,0 +1,12 @@
+{
+  "name": "r-sports-cafe-root",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "start": "node cafe/dev.js",
+    "dev": "node cafe/dev.js",
+    "build": "cd cafe && npm run build && cd ../cafe-admin && npm run build",
+    "deploy": "deploy.bat"
+  }
+}
+

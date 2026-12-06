@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Link } from 'react-router-dom';
 import { getAvailability, submitTableBooking } from '../services/bookingApi';
 import SEO from '../../../components/SEO';
-const SERVER_BASE_URL = import.meta.env.VITE_SERVER_URL || 'http://localhost:5000';
+const SERVER_BASE_URL = import.meta.env.VITE_SERVER_URL || '';
 import { trackEvent } from '../../../utils/analytics';
 import { TableSketch } from '../../../components/decor/SketchMotifs';
 import { useRevealOnScroll } from '../../../hooks/useRevealOnScroll';
@@ -113,8 +113,21 @@ const outdoorTables = [
   { id: 'O10', name: 'Outdoor 10', shortName: '10', capacity: 2, x: 80, y: 56, w: 16, h: 32, shape: 'round' },
 ];
 
-const FloorPlan = ({ selectedTable, onSelectTable, availability }) => {
+const matchesGuestTier = (table, guests) => {
+  const cap = Number(table?.capacity || 2);
+  if (guests <= 2) return cap === 2;  // 1–2 guests -> C series & Outdoor (2-seaters)
+  if (guests <= 4) return cap === 4;  // 3–4 guests -> B series (4-seaters)
+  return cap >= 5;                    // 5–6 guests -> A series (6-seaters)
+};
+
+const FloorPlan = ({ selectedTable, onSelectTable, availability, guests }) => {
   const [activeArea, setActiveArea] = useState('indoor');
+
+  useEffect(() => {
+    if (guests >= 3) {
+      setActiveArea('indoor');
+    }
+  }, [guests]);
 
   const normalize = (str) => (str || '').toLowerCase().replace(/[\s\-_]/g, '');
 
@@ -371,6 +384,9 @@ export default function TableBooking() {
   const dates = useMemo(() => getNext30Days(), []);
   const times = useMemo(() => generateTimeSlots(), []);
   const formRef = useRef(null);
+  const nameInputRef = useRef(null);
+  const phoneInputRef = useRef(null);
+  const emailInputRef = useRef(null);
   
   const heroRef = useRevealOnScroll();
   const leftColRef = useRevealOnScroll();
@@ -395,7 +411,8 @@ export default function TableBooking() {
           time: booking.time,
           guests: booking.guests
         });
-        setAvailability(res.data);
+        const filtered = (res.data?.availableTables || []).filter(t => matchesGuestTier(t, booking.guests));
+        setAvailability({ ...res.data, availableTables: filtered });
       } catch (e) {
         console.warn('Live availability error:', e.message);
         setAvailError(e.message || 'Selected time is unavailable.');
@@ -420,7 +437,7 @@ export default function TableBooking() {
           { _id: 't-o8', name: 'Outdoor 08', capacity: 2, area: { name: 'Outdoor Seating' } },
           { _id: 't-o9', name: 'Outdoor 09', capacity: 2, area: { name: 'Outdoor Seating' } },
           { _id: 't-o10', name: 'Outdoor 10', capacity: 2, area: { name: 'Outdoor Seating' } },
-        ].filter(t => t.capacity >= booking.guests);
+        ].filter(t => matchesGuestTier(t, booking.guests));
 
         setAvailability({ availableTables: fallbackTables });
       } finally {
@@ -432,7 +449,15 @@ export default function TableBooking() {
   }, [booking.date, booking.time, booking.guests]);
 
   const updateBooking = (key, value) => {
+    if (submitError) setSubmitError('');
     setBooking(prev => ({ ...prev, [key]: value }));
+  };
+
+  const focusField = (ref) => {
+    if (ref?.current) {
+      ref.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      setTimeout(() => ref.current?.focus(), 250);
+    }
   };
 
   const handleConfirmTable = () => {
@@ -441,6 +466,22 @@ export default function TableBooking() {
 
   const handleConfirm = async (e) => {
     e.preventDefault();
+    if (!booking.name?.trim() || booking.name.trim().length < 2) {
+      setSubmitError('Please enter your full name (at least 2 characters).');
+      focusField(nameInputRef);
+      return;
+    }
+    const cleanPhone = (booking.phone || '').replace(/[\s\-().+]/g, '');
+    if (!cleanPhone || !/^\d{10,15}$/.test(cleanPhone)) {
+      setSubmitError('Please enter a valid 10-digit mobile number.');
+      focusField(phoneInputRef);
+      return;
+    }
+    if (!booking.email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(booking.email.trim())) {
+      setSubmitError('Please enter a valid email address.');
+      focusField(emailInputRef);
+      return;
+    }
     if (!booking.table) {
       setSubmitError('Please select a table from the floor plan.');
       return;
@@ -467,15 +508,13 @@ export default function TableBooking() {
       // Track Table Booking Completed
       trackEvent('Booking Completed', 'Form Submission', 'Table Booking');
     } catch (e) {
-      console.warn('Backend unavailable, mocking booking success.', e.message);
-      setSuccess({
-        bookingNumber: 'MOCK-' + Math.floor(1000 + Math.random() * 9000),
-        date: booking.date,
-        time: booking.time,
-        guests: booking.guests,
-        table: booking.table,
-      });
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      console.error('Table booking error:', e);
+      let errorMsg = e.message || 'Error reserving your table. Please check your details and try again.';
+      if (e.fields && typeof e.fields === 'object') {
+        const fieldErrors = Object.entries(e.fields).map(([k, v]) => `${v}`).join(', ');
+        if (fieldErrors) errorMsg = fieldErrors;
+      }
+      setSubmitError(errorMsg);
     } finally {
       setSubmitting(false);
     }
@@ -488,7 +527,7 @@ export default function TableBooking() {
         <SEO
           title="Table Booking in Thoothukudi | R Sports & Cafe"
           description="Reserve a table at R Sports & Cafe, Thoothukudi for dinner, coffee, desserts, family outings and evenings with friends."
-          canonical="/table-booking"
+          canonical="/book-table"
         />
         <motion.div 
           initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }}
@@ -545,7 +584,11 @@ export default function TableBooking() {
       <SEO
         title="Table Booking in Thoothukudi | R Sports & Cafe"
         description="Reserve a table at R Sports & Cafe, Thoothukudi for dinner, coffee, desserts, family outings and evenings with friends."
-        canonical="/table-booking"
+        canonical="/book-table"
+        breadcrumbs={[
+          { name: "Home", path: "/" },
+          { name: "Reserve Table", path: "/book-table" },
+        ]}
       />
       
       {/* Global Navbar will be rendered from main.jsx */}
@@ -560,9 +603,19 @@ export default function TableBooking() {
             <h1 className="font-sans font-normal text-[42px] md:text-[56px] leading-tight mb-4 tracking-tight" style={{ color: theme.textPri }}>
               Reserve Your Table
             </h1>
-            <p className="font-sans text-[16px] leading-relaxed mx-auto" style={{ color: theme.textSec }}>
+            <p className="font-sans text-[16px] leading-relaxed mx-auto mb-5" style={{ color: theme.textSec }}>
               Choose your preferred date, time and table for a relaxed dining experience.
             </p>
+            <a
+              href="tel:+917358585151"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-[13px] font-medium tracking-wide transition-all hover:scale-[1.02]"
+              style={{ background: theme.card, border: `1px solid ${theme.border}`, color: theme.textPri }}
+            >
+              <svg className="w-4 h-4" style={{ color: theme.accent }} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z" />
+              </svg>
+              <span>Table Reservation Desk: <strong>+91 73585 85151</strong></span>
+            </a>
           </div>
           
           {/* Large Centered Image Slider */}
@@ -588,7 +641,7 @@ export default function TableBooking() {
           {/* LEFT COLUMN: Booking Details */}
           <div ref={leftColRef} className="lg:col-span-5 space-y-10 mb-12 lg:mb-0 reveal-up" style={{ '--delay': '0.15s' }}>
             
-            <form id="booking-form" ref={formRef} onSubmit={handleConfirm} className="rounded-[24px] p-5 sm:p-8 overflow-hidden" style={{ background: theme.card, border: `1px solid ${theme.border}` }}>
+            <form id="booking-form" ref={formRef} noValidate onSubmit={handleConfirm} className="rounded-[24px] p-5 sm:p-8 overflow-hidden" style={{ background: theme.card, border: `1px solid ${theme.border}` }}>
               
               {/* 1. Guests */}
               <BookingStep number={1} label="Number of Guests">
@@ -670,21 +723,21 @@ export default function TableBooking() {
               <BookingStep number={4} label="Your Details" isLast>
                 <div className="space-y-4">
                   {/* Name */}
-                  <input type="text" required placeholder="Full Name" value={booking.name} onChange={e => updateBooking('name', e.target.value)}
+                  <input ref={nameInputRef} type="text" required placeholder="Full Name *" autoComplete="name" value={booking.name} onChange={e => updateBooking('name', e.target.value)}
                     className="w-full px-4 py-3.5 rounded-xl font-sans text-[16px] outline-none transition-colors placeholder-[#A59F96]"
                     style={{ background: theme.card, border: `1px solid ${theme.border}`, color: theme.textPri }}
                     onFocus={e => e.target.style.borderColor = theme.accent}
                     onBlur={e => e.target.style.borderColor = theme.border}
                   />
-                  {/* Phone */}
-                  <input type="tel" required placeholder="Mobile Number" value={booking.phone} onChange={e => updateBooking('phone', e.target.value)}
+                  {/* Phone (Mandatory) */}
+                  <input ref={phoneInputRef} type="tel" inputMode="tel" required placeholder="Mobile Number * (10 digits)" autoComplete="tel" value={booking.phone} onChange={e => updateBooking('phone', e.target.value)}
                     className="w-full px-4 py-3.5 rounded-xl font-sans text-[16px] outline-none transition-colors placeholder-[#A59F96]"
                     style={{ background: theme.card, border: `1px solid ${theme.border}`, color: theme.textPri }}
                     onFocus={e => e.target.style.borderColor = theme.accent}
                     onBlur={e => e.target.style.borderColor = theme.border}
                   />
-                  {/* Email */}
-                  <input type="email" placeholder="Email Address (Optional)" value={booking.email} onChange={e => updateBooking('email', e.target.value)}
+                  {/* Email (Mandatory) */}
+                  <input ref={emailInputRef} type="email" required placeholder="Email Address *" autoComplete="email" value={booking.email} onChange={e => updateBooking('email', e.target.value)}
                     className="w-full px-4 py-3.5 rounded-xl font-sans text-[16px] outline-none transition-colors placeholder-[#A59F96]"
                     style={{ background: theme.card, border: `1px solid ${theme.border}`, color: theme.textPri }}
                     onFocus={e => e.target.style.borderColor = theme.accent}
@@ -723,6 +776,7 @@ export default function TableBooking() {
                 selectedTable={booking.table} 
                 onSelectTable={(tbl) => updateBooking('table', tbl)} 
                 availability={availability}
+                guests={booking.guests}
               />
               
               {/* Legend */}
@@ -744,7 +798,7 @@ export default function TableBooking() {
                   <div className="relative h-48">
                     {booking.table.photo ? (
                       <img
-                        src={`${SERVER_BASE_URL}${booking.table.photo}`}
+                        src={booking.table.photo.startsWith('http') ? booking.table.photo : `${SERVER_BASE_URL}${booking.table.photo}`}
                         alt={booking.table.name}
                         loading="lazy"
                         className="w-full h-full object-cover"

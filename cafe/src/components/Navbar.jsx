@@ -27,8 +27,22 @@ export default function Navbar() {
   }
 
   useEffect(() => {
-    const handleScroll = () => setScrolled(window.scrollY > 80);
-    window.addEventListener('scroll', handleScroll);
+    let ticking = false;
+    let lastScrolled = false;
+    const handleScroll = () => {
+      if (!ticking) {
+        window.requestAnimationFrame(() => {
+          const isScrolled = window.scrollY > 80;
+          if (isScrolled !== lastScrolled) {
+            setScrolled(isScrolled);
+            lastScrolled = isScrolled;
+          }
+          ticking = false;
+        });
+        ticking = true;
+      }
+    };
+    window.addEventListener('scroll', handleScroll, { passive: true });
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
@@ -48,6 +62,11 @@ export default function Navbar() {
     return () => observer.disconnect();
   }, []);
 
+  // Close mobile drawer on route change
+  useEffect(() => {
+    setMenuOpen(false);
+  }, [location.pathname]);
+
   // Prevent body scroll when menu is open
   useEffect(() => {
     if (menuOpen) {
@@ -58,6 +77,11 @@ export default function Navbar() {
       if (window.__lenis) window.__lenis.start();
     }
   }, [menuOpen]);
+
+  // Hide global fixed navbar on /menu so the sticky food category bar sits cleanly at top
+  if (location.pathname === '/menu') {
+    return null;
+  }
 
   return (
     <>
@@ -80,15 +104,24 @@ export default function Navbar() {
         }}
       >
         
-        {/* Left: Floating Brand Logo */}
+        {/* Left: Floating Brand Logo with Festive Christmas Santa Accent */}
         <Link 
           to="/"
-          className="pointer-events-auto flex items-center px-1 sm:px-2 py-1 select-none transition-all duration-300 hover:scale-105"
+          className="pointer-events-auto relative flex items-center px-1 sm:px-2 py-1 select-none transition-all duration-300 hover:scale-105"
         >
+          {/* Festive Santa Accent */}
+          <span 
+            aria-hidden="true" 
+            className="absolute -top-2 -left-1.5 text-[15px] sm:text-[17px] transform -rotate-12 pointer-events-none drop-shadow-md select-none z-10"
+          >
+            🎅
+          </span>
+
           {/* R Sports & Cafe Logo */}
           <img 
             src={isDark ? "/logo-white.webp" : "/logo.webp"} 
             alt="R Sports & Cafe" 
+            decoding="async"
             className="h-9 sm:h-10 md:h-11 w-auto object-contain transition-all duration-300"
           />
         </Link>
@@ -113,9 +146,9 @@ export default function Navbar() {
               : isMenu
               ? '/menu'
               : isBook
-              ? (isHomePage ? '#booking' : '/book-table')
+              ? '/book-table'
               : (isHomePage ? `#${item.toLowerCase()}` : `/#${item.toLowerCase()}`);
-            const isInternalRoute = isMenu || (!isHomePage && (isHome || isBook));
+            const isInternalRoute = isMenu || isBook || (!isHomePage && isHome);
             return (
               <MagneticButton key={item} strength={0.25}>
                 {isInternalRoute ? (
@@ -142,12 +175,12 @@ export default function Navbar() {
         </div>
 
         {/* Right: CTA Button & Hamburger */}
-        <div className="flex items-center gap-3">
+        <div className="pointer-events-auto flex items-center gap-3">
           <MagneticButton strength={0.35}>
             <Link
               to="/book-table"
               onClick={() => trackEvent('Table Booking Click', 'Navigation', 'Navbar Reserve Table')}
-              className={`pointer-events-auto relative overflow-hidden group flex items-center justify-center font-sans font-bold text-[10px] xs:text-[11px] sm:text-[13px] md:text-[14px] tracking-[0.08em] px-4 xs:px-5 sm:px-6 md:px-7 py-2 xs:py-2.5 md:py-2.5 rounded-full transition-all duration-300 hover:scale-105 uppercase shadow-[0_8px_32px_rgba(0,0,0,0.12)] border backdrop-blur-xl ${isDark ? 'bg-white/15 border-white/30 text-white hover:bg-white/25' : 'bg-white/40 border-white/60 text-[#111] hover:bg-white/60'}`}
+              className={`pointer-events-auto relative overflow-hidden group flex items-center justify-center font-sans font-bold text-[10px] xs:text-[11px] sm:text-[13px] md:text-[14px] tracking-[0.08em] px-4 xs:px-5 sm:px-6 md:px-7 py-2 xs:py-2.5 md:py-2.5 rounded-full transition-all duration-300 hover:scale-105 uppercase shadow-[0_8px_32px_rgba(0,0,0,0.12)] border backdrop-blur-none md:backdrop-blur-xl ${isDark ? 'bg-[#18181B] md:bg-white/15 border-white/30 text-white hover:bg-white/25' : 'bg-[#F7F3EC] md:bg-white/40 border-white/60 text-[#111] hover:bg-white/60'}`}
             >
               {/* Shimmer sweeping element */}
               <span className="absolute inset-0 w-[80%] h-full bg-gradient-to-r from-transparent via-white/50 to-transparent -translate-x-[150%] animate-shimmer-slide z-0 pointer-events-none" />
@@ -161,7 +194,7 @@ export default function Navbar() {
 
           {/* Hamburger Menu Toggle (Mobile) */}
           <button 
-            className="pointer-events-auto md:hidden w-9 h-9 xs:w-10 xs:h-10 rounded-full bg-white/50 border border-darkText/10 backdrop-blur-md flex flex-col items-center justify-center gap-[4px] relative z-[60]"
+            className="pointer-events-auto md:hidden w-9 h-9 xs:w-10 xs:h-10 rounded-full bg-[#FAF7F2] md:bg-white/50 border border-darkText/10 backdrop-blur-none md:backdrop-blur-md flex flex-col items-center justify-center gap-[4px] relative z-[60] shadow-sm"
             onClick={() => setMenuOpen(!menuOpen)}
             aria-label="Toggle Menu"
           >
@@ -182,7 +215,7 @@ export default function Navbar() {
             transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
             className="fixed inset-0 z-[55] bg-sandalBg flex flex-col justify-center items-center overflow-hidden"
           >
-            <div className="absolute inset-0 bg-white/20 backdrop-blur-3xl pointer-events-none" />
+            <div className="absolute inset-0 bg-[#F7F3EC]/98 md:bg-white/20 md:backdrop-blur-3xl pointer-events-none" />
             
             <ul className="relative z-10 flex flex-col items-center gap-4 xs:gap-5 sm:gap-6 w-full px-6">
               {menuItems.map((item, i) => {
@@ -194,9 +227,9 @@ export default function Navbar() {
                   : isMenu
                   ? '/menu'
                   : isBook
-                  ? (isHomePage ? '#booking' : '/book-table')
+                  ? '/book-table'
                   : (isHomePage ? `#${item.toLowerCase()}` : `/#${item.toLowerCase()}`);
-                const isInternalRoute = isMenu || (!isHomePage && (isHome || isBook));
+                const isInternalRoute = isMenu || isBook || (!isHomePage && isHome);
                 return (
                   <motion.li 
                     key={item}

@@ -29,6 +29,7 @@ export default function Preloader() {
     // Simulate loading time to let video buffer and GSAP calculate (min 2 seconds)
     const timer = setTimeout(() => {
       setIsLoading(false);
+      window.dispatchEvent(new CustomEvent('rs-preloader-complete'));
       document.body.style.overflow = '';
       if (window.__lenis) {
         window.__lenis.start();

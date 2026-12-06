@@ -223,6 +223,18 @@ html.lenis, html.lenis body { height: auto; }
 .animate-dust-2 { animation: dust-2 23s ease-in-out infinite; }
 .animate-dust-3 { animation: dust-3 20s ease-in-out infinite; }
 
+/* ─── Mobile GPU optimisation: kill decorative animations & noise ──────── */
+@media (max-width: 767px) {
+  .noise-overlay { display: none !important; }
+  .animate-dust-1,
+  .animate-dust-2,
+  .animate-dust-3,
+  .animate-float-1,
+  .animate-float-2,
+  .animate-float-3,
+  .animate-light-sweep { animation: none !important; }
+}
+
 /* ─── 3D Cursor Utilities ────────────────────────────────────────────────── */
 body.no-cursor, body.no-cursor * {
   cursor: none !important;
@@ -580,3 +592,85 @@ body.no-cursor, body.no-cursor * {
 }
 /* For staggered groups, set --delay inline per item */
 .reveal-up[style*="--delay"] { transition-delay: var(--delay); }
+
+/* ─── Mobile Snappy Text Reveal & Performance Boosts ────────────────────── */
+@media (max-width: 768px) {
+  .reveal-up {
+    transform: translateY(14px);
+    transition: opacity 0.38s cubic-bezier(0.16, 1, 0.3, 1), transform 0.38s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  /* Compress stagger delay on mobile so content appears crisply without waiting */
+  .reveal-up[style*="--delay"] {
+    transition-delay: calc(var(--delay) * 0.45);
+  }
+
+  /* 1. Eliminate Mobile GPU Overdraw (Disable backdrop-blur on mobile viewports) */
+  [class*="backdrop-blur"],
+  .backdrop-blur-sm,
+  .backdrop-blur-md,
+  .backdrop-blur-lg,
+  .backdrop-blur-xl,
+  .backdrop-blur-2xl,
+  .backdrop-blur-3xl {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+
+  /* 2. Disable heavy glowing background decorative blur elements on mobile */
+  [class*="blur-3xl"],
+  [class*="blur-2xl"],
+  [class*="blur-["] {
+    display: none !important;
+  }
+
+  /* 3. Simplify heavy box-shadows on mobile scrolling elements */
+  img {
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12) !important;
+    transition: none !important;
+  }
+  .premium-box {
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08) !important;
+  }
+
+  /* 4. Smooth Mobile Scrolling: Avoid content-visibility with fixed contain-intrinsic-size
+     which causes layout shifts / jerking when reverse scrolling back up.
+     Keep DOM heights 100% stable for flawless bidirectional scrolling. */
+  #philosophy,
+  #events,
+  #menu,
+  #turf,
+  #gallery,
+  #reels,
+  #reviews,
+  #booking {
+    content-visibility: visible;
+  }
+
+  /* 5. Mobile GPU Compositor Promotion & Repaint Reduction */
+  /* Keep .app-wrapper un-transformed so position:fixed children (.noise-overlay) stay viewport-locked,
+     and keep generic nav un-transformed so sticky food category bars work cleanly. */
+  #hero-section,
+  #hero-section > div {
+    transform: translateZ(0);
+    -webkit-transform: translateZ(0);
+    will-change: transform;
+  }
+}
+
+/* ─── Mobile Viewport Jumps Fix (Use 100svh Lock to eliminate address bar resizing jerk) ─── */
+@supports (min-height: 100svh) {
+  .min-h-screen {
+    min-height: 100svh;
+  }
+  .h-screen {
+    height: 100svh;
+  }
+  .h-\[100dvh\],
+  .h-dvh {
+    height: 100svh !important;
+  }
+  .min-h-\[100dvh\],
+  .min-h-dvh {
+    min-height: 100svh !important;
+  }
+}

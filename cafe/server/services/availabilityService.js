@@ -143,10 +143,23 @@ const checkAvailability = async ({ date, time, guests, areaId }) => {
     }
   }
 
-  // ─── 6. Find candidate tables ────────────────────────────────────────────────
+  // ─── 6. Find candidate tables (strict tier matching) ────────────────────────
+  // 1–2 guests -> 2-seaters (C series & Outdoor)
+  // 3–4 guests -> 4-seaters (B series)
+  // 5–6 guests -> 6-seaters (A series)
+  let capacityFilter;
+  if (guests <= 2) {
+    capacityFilter = { $gte: guests, $lte: 2 };
+  } else if (guests <= 4) {
+    capacityFilter = { $gte: 3, $lte: 4 };
+  } else {
+    capacityFilter = { $gte: guests };
+  }
+
   const tableQuery = {
     bookable: true,
     active: true,
+    capacity: capacityFilter,
     minimumCapacity: { $lte: guests },
     $or: [
       { maximumCapacity: { $gte: guests } },

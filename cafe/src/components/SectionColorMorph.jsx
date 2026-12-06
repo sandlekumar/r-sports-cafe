@@ -19,12 +19,19 @@ const SECTION_COLORS = [
   { selector: '#menu',          bg: '#0A0A0A' }, // Night black
   { selector: '#turf',          bg: '#0A0A0A' }, // Night black continuity
   { selector: '#gallery',       bg: '#F7F3EC' }, // Warm cream
+  { selector: '#reels',         bg: '#0A0A0A' }, // Night black
   { selector: '#reviews',       bg: '#F7F3EC' }, // Warm cream
   { selector: '#booking',       bg: '#0A0A0A' }, // Night black
 ];
 
 export default function SectionColorMorph() {
   useEffect(() => {
+    // On mobile viewports, all sections already have their own solid background styling.
+    // Disabling full-page wrapper background morphing on mobile eliminates reverse-scroll repaints & GPU lag.
+    if (typeof window !== 'undefined' && window.innerWidth < 768) {
+      return;
+    }
+
     const wrapper = document.querySelector('.app-wrapper');
     if (!wrapper) return;
 
@@ -40,7 +47,7 @@ export default function SectionColorMorph() {
           onEnter: () => {
             gsap.to(wrapper, {
               backgroundColor: bg,
-              duration: 0.8,
+              duration: 0.6,
               ease: 'power2.inOut',
               overwrite: 'auto',
             });
@@ -48,7 +55,7 @@ export default function SectionColorMorph() {
           onEnterBack: () => {
             gsap.to(wrapper, {
               backgroundColor: bg,
-              duration: 0.8,
+              duration: 0.6,
               ease: 'power2.inOut',
               overwrite: 'auto',
             });

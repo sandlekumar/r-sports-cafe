@@ -70,7 +70,12 @@ router.get('/reels', reelController.getAllReelsAdmin);
 router.post('/reels', reelController.createReel);
 router.put('/reels/:id', reelController.updateReel);
 router.delete('/reels/:id', reelController.deleteReel);
+router.post('/reels/upload-video', reelController.upload.single('video'), reelController.uploadRawReelVideo);
 router.post('/reels/:id/video', reelController.upload.single('video'), reelController.uploadReelVideo);
+
+// Theme Settings (Christmas & Seasonal toggle)
+router.get('/theme', adminController.getThemeSettings);
+router.patch('/theme', adminController.updateThemeSettings);
 
 module.exports = router;
 

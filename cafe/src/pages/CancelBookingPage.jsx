@@ -36,6 +36,7 @@ export default function CancelBookingPage() {
       <SEO
         title="Cancel Booking | R Sports & Cafe"
         description="Cancel your table booking at R Sports & Cafe."
+        noindex={true}
       />
 
       {/* Background Ambience */}

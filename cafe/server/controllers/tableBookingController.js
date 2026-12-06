@@ -12,6 +12,7 @@ exports.createTableBooking = async (req, res, next) => {
     const { isValid, errors } = validateFields({
       name,
       phone,
+      email,
       date,
       time,
       guestCount: parseInt(guests, 10),

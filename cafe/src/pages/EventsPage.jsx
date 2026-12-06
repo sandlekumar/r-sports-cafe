@@ -17,6 +17,10 @@ export default function EventsPage() {
         title="Birthday & Event Venue in Thoothukudi | R Sports & Cafe"
         description="Celebrate birthdays, anniversaries, corporate gatherings and private events at R Sports & Cafe in Thoothukudi."
         canonical="/events"
+        breadcrumbs={[
+          { name: "Home", path: "/" },
+          { name: "Events & Celebrations", path: "/events" },
+        ]}
       />
       
       

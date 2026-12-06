@@ -28,7 +28,7 @@ const DISH_PHOTO_MAP = {
   'loaded nachos — seasoned chilli chicken mince': imageLookup['Friestation Loaded Nachos'],
 
   // Between The Breads
-  'the over load burger': imageLookup['Between the breads Overloaded burger'],
+  'the overload burger': imageLookup['Between the breads Overloaded burger'],
   'veg burger': imageLookup['Between the breads Veg burger'],
   'club ny': imageLookup['Breads - club ny'],
   'duo of chicken sliders': imageLookup['Breads - Duo of chicken sliders'],
@@ -41,19 +41,19 @@ const DISH_PHOTO_MAP = {
   'thai green curry rice bowl — chicken': imageLookup['Local Meets Global - Thai Green Chicken curry bowl'],
   'thai green curry rice bowl — veg': imageLookup['Local Meets Global - Thai Green Chicken curry bowl'],
   'thai green curry rice bowl — prawns': imageLookup['Local Meets Global - Thai Green Chicken curry bowl'],
-  'pepper corn chicken rice bowl': imageLookup['Peppercorn chicken rice bowl'],
+  'peppercorn chicken rice bowl': imageLookup['Peppercorn chicken rice bowl'],
   'signature thoothukudi parotta & pepper chicken': imageLookup['Local Meets Global - Tuticorin signature Paratha plater'],
 
   // Pastas & Works
-  'spicy arabiatta': imageLookup['Pasta Penne Arabiata'],
-  'chicken bolognaise': imageLookup['Pasta - Penne bolognaise'],
+  'spicy arrabbiata': imageLookup['Pasta Penne Arabiata'],
+  'chicken bolognese': imageLookup['Pasta - Penne bolognaise'],
   'creamy chicken': imageLookup['Pasta Creamy chicken'],
   'two cheese sauce': imageLookup['Pasta Creamy chicken'],
   'mushroom and cheese sauce': imageLookup['Pasta Creamy chicken'],
   'the pink sauce': imageLookup['Pasta Penne Arabiata'],
 
   // Sharing Plates
-  'chili paneer skewers': imageLookup['Sharing plates - Chilly panneer '],
+  'chilli paneer skewers': imageLookup['Sharing plates - Chilly panneer '],
   'mac cubes': imageLookup['Sharing Mac Cubes veg'],
   'texan chilli bbq wings': imageLookup['Sharing Texan chilly BBQ wings'],
   'gochujang chicken skewers': imageLookup['Sharing Gochujung chicken skewers'],
@@ -69,7 +69,7 @@ const DISH_PHOTO_MAP = {
   'seafood basket': imageLookup['Sharing seafood basket'] || imageLookup['Sharing - Seafood Plater'],
 
   // Pizzas
-  'margarita': imageLookup['Pizza - Margarita'],
+  'margherita': imageLookup['Pizza - Margarita'],
   'veggie blast': imageLookup['Pizza Veggie blast'],
   'shrimpizza': imageLookup['Pizza Shripmzza'],
 

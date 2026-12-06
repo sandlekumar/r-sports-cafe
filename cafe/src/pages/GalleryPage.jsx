@@ -17,6 +17,10 @@ export default function GalleryPage() {
         title="R Sports & Cafe Gallery | Thoothukudi"
         description="Explore photos of the sports turf, cafe, food, desserts and events at R Sports & Cafe in Thoothukudi."
         canonical="/gallery"
+        breadcrumbs={[
+          { name: "Home", path: "/" },
+          { name: "Gallery", path: "/gallery" },
+        ]}
       />
       
       

@@ -6,7 +6,7 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 
 gsap.registerPlugin(ScrollTrigger);
 
-const BASE_URL = import.meta.env.VITE_SERVER_URL || (import.meta.env.VITE_API_URL ? import.meta.env.VITE_API_URL.replace(/\/api\/?$/, '') : '') || 'http://localhost:5000';
+const BASE_URL = import.meta.env.VITE_SERVER_URL || (import.meta.env.VITE_API_URL ? import.meta.env.VITE_API_URL.replace(/\/api\/?$/, '') : '') || '';
 
 function formatDate(dateStr) {
   if (!dateStr) return { day: '—', month: '—', year: '—', weekday: '', full: '—' };
@@ -43,7 +43,7 @@ function useMediaQuery(query) {
 const getVariant = (pos, isMobile) => {
   if (isMobile) {
     switch (pos) {
-      case 'center': return { x: 0, y: 0, rotate: 0, scale: 1, zIndex: 30, opacity: 1 };
+      case 'center': return { x: 0, y: 0, rotate: 0, scale: 1, zIndex: 30, opacity: 1, willChange: 'transform' };
       case 'left': return { x: -36, y: -8, rotate: -5, scale: 0.88, zIndex: 10, opacity: 0.35 };
       case 'right': return { x: 36, y: -8, rotate: 5, scale: 0.88, zIndex: 10, opacity: 0.35 };
       case 'bottomRight': return { x: 0, y: 20, rotate: 0, scale: 0.80, zIndex: 5, opacity: 0.15 };
@@ -64,6 +64,8 @@ export default function Events() {
   const [events, setEvents] = useState([]);
   const [activeIndex, setActiveIndex] = useState(0);
   const [imgErrors, setImgErrors] = useState({});
+  const [isPaused, setIsPaused] = useState(false);
+  const [sectionInView, setSectionInView] = useState(false);
   const isMobile = useMediaQuery('(max-width: 768px)');
   
   // Safe touch swipe handling
@@ -76,7 +78,7 @@ export default function Events() {
     (async () => {
       try {
         const d = await apiClient('/events?tab=upcoming');
-        if (d.success && Array.isArray(d.data) && d.data.length > 0) {
+        if (d?.success && Array.isArray(d.data) && d.data.length > 0) {
           setEvents(d.data);
         }
       } catch (err) {
@@ -110,6 +112,32 @@ export default function Events() {
   }, []);
 
   const displayEvents = Array.isArray(events) ? events : [];
+
+  // Viewport detection to ensure auto-slide only runs when user is looking at events
+  useEffect(() => {
+    const section = document.getElementById('events');
+    if (!section || typeof IntersectionObserver === 'undefined') return;
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        setSectionInView(entry.isIntersecting);
+      },
+      { threshold: 0.25 }
+    );
+    observer.observe(section);
+    return () => observer.disconnect();
+  }, []);
+
+  // Smart 5-second gentle auto-advance (pauses on hover or touch)
+  useEffect(() => {
+    if (!sectionInView || isPaused || displayEvents.length <= 1) return;
+
+    const timer = setInterval(() => {
+      setActiveIndex((prev) => (prev + 1) % displayEvents.length);
+    }, 5000);
+
+    return () => clearInterval(timer);
+  }, [sectionInView, isPaused, displayEvents.length]);
   
   if (displayEvents.length === 0) {
     return (
@@ -184,8 +212,16 @@ export default function Events() {
       id="events" 
       className="relative w-full min-h-[100dvh] bg-gradient-to-b from-ivory via-[#F5F0E8] to-cream flex flex-col items-center justify-between py-10 xs:py-12 sm:py-16 px-4 md:px-12 overflow-hidden font-sans select-none"
       style={{ touchAction: 'pan-y' }}
-      onTouchStart={handleTouchStart}
-      onTouchEnd={handleTouchEnd}
+      onMouseEnter={() => setIsPaused(true)}
+      onMouseLeave={() => setIsPaused(false)}
+      onTouchStart={(e) => {
+        setIsPaused(true);
+        handleTouchStart(e);
+      }}
+      onTouchEnd={(e) => {
+        handleTouchEnd(e);
+        setTimeout(() => setIsPaused(false), 3000);
+      }}
     >
       {/* Subtle Ambient Background Gradient (Zero GPU Overhead) */}
       <div className="absolute inset-0 pointer-events-none bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-[#D4AF37]/5 via-transparent to-transparent" />

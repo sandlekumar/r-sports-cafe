@@ -4,16 +4,17 @@ import SmoothScroll from './components/SmoothScroll';
 import Preloader from './components/Preloader';
 import Navbar from './components/Navbar';
 import ScrollVideoHero from './components/ScrollVideoHero';
-import Events from './components/Events';
 import Philosophy from './components/Philosophy';
-import Menu from './components/Menu';
-import Turf from './components/Turf';
 import SectionColorMorph from './components/SectionColorMorph';
 import SEO from './components/SEO';
 import LocalBusinessSchema from './components/LocalBusinessSchema';
+import ChristmasTheme from './components/ChristmasTheme';
 import { apiClient } from './services/apiClient';
 
-// Lazy load below-fold heavy components
+// Lazy load below-fold heavy components (code-splitting for fast initial paint)
+const Events = lazy(() => import('./components/Events'));
+const Menu = lazy(() => import('./components/Menu'));
+const Turf = lazy(() => import('./components/Turf'));
 const Gallery = lazy(() => import('./components/Gallery'));
 const Reels = lazy(() => import('./components/Reels'));
 const Reviews = lazy(() => import('./components/Reviews'));
@@ -49,12 +50,13 @@ export default function App() {
         canonical="/"
       />
       <LocalBusinessSchema />
+      <ChristmasTheme />
       
       {/* Removed hidden natural language SEO text */}
 
       <SmoothScroll>
         <Preloader />
-      <div className="app-wrapper bg-sandalBg text-darkText relative min-h-screen" style={{ transition: 'background-color 0.8s ease' }}>
+      <div className="app-wrapper bg-sandalBg text-darkText relative min-h-screen overflow-x-clip">
         {/* Subtle moving paper grain */}
         <div className="noise-overlay" />
 
@@ -70,13 +72,19 @@ export default function App() {
         <Philosophy />
 
         {/* Exclusive VIP Events Section */}
-        <Events />
+        <Suspense fallback={<div id="events" className="min-h-[400px]" />}>
+          <Events />
+        </Suspense>
 
         {/* Interactive Luxury Menu Section */}
-        <Menu />
+        <Suspense fallback={<div id="menu" className="min-h-[400px]" />}>
+          <Menu />
+        </Suspense>
 
         {/* High-End Sports Club Campaign Turf Section */}
-        <Turf />
+        <Suspense fallback={<div id="turf" className="min-h-[400px]" />}>
+          <Turf />
+        </Suspense>
 
         {/* Below-fold heavy sections — lazy loaded */}
         <Suspense fallback={null}>
@@ -105,18 +113,19 @@ export default function App() {
             <div className="grid grid-cols-1 md:grid-cols-12 gap-12 md:gap-8 pb-32">
               <div className="md:col-span-5 space-y-8">
                 <div className="flex items-center">
-                  <img src="/logo-white.webp" alt="R Sports & Cafe Logo" className="h-10 md:h-12 w-auto object-contain" />
+                  <img src="/logo-white.webp" alt="R Sports & Cafe Logo" loading="lazy" decoding="async" className="h-10 md:h-12 w-auto object-contain" />
                 </div>
                 <p className="font-inter font-normal text-[16px] md:text-[20px] leading-[1.6] text-white/50 max-w-[340px]">
                   Play well. Eat well. Stay awhile.
                 </p>
                 <div className="font-inter font-normal text-[14px] leading-[1.6] text-white/40 max-w-[340px]">
-                  SNR Nagar, 4/4,<br />
-                  Caldwell Colony,<br />
+                  Annammal College Opposite,<br />
+                  Thiruchendur Road,<br />
                   Thoothukudi,<br />
                   Tamil Nadu – 628003<br />
                   <br />
-                  <span className="text-white">Phone: +91 73585 85151</span>
+                  <span className="text-white block">Cafe & Table: +91 73585 85151</span>
+                  <span className="text-white/80 block mt-1">Turf Booking: +91 78454 57171</span>
                 </div>
               </div>
 

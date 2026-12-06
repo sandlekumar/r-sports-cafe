@@ -46,22 +46,22 @@ const seedData = async () => {
 
       // Seed tables
       await RestaurantTable.insertMany([
-        // Row A (6 seats)
-        { name: 'A1', area: indoorArea._id, capacity: 6, minimumCapacity: 1, maximumCapacity: 6, positionX: 40, positionY: 30, width: 90, height: 60, shape: 'rectangle', bookable: true, active: true },
-        { name: 'A2', area: indoorArea._id, capacity: 6, minimumCapacity: 1, maximumCapacity: 6, positionX: 160, positionY: 30, width: 90, height: 60, shape: 'rectangle', bookable: true, active: true },
+        // Row A (5–6 guests)
+        { name: 'A1', area: indoorArea._id, capacity: 6, minimumCapacity: 5, maximumCapacity: 6, positionX: 40, positionY: 30, width: 90, height: 60, shape: 'rectangle', bookable: true, active: true },
+        { name: 'A2', area: indoorArea._id, capacity: 6, minimumCapacity: 5, maximumCapacity: 6, positionX: 160, positionY: 30, width: 90, height: 60, shape: 'rectangle', bookable: true, active: true },
 
-        // Row B (4 seats)
-        { name: 'B1', area: indoorArea._id, capacity: 4, minimumCapacity: 1, maximumCapacity: 4, positionX: 40, positionY: 120, width: 70, height: 60, shape: 'square', bookable: true, active: true },
-        { name: 'B2', area: indoorArea._id, capacity: 4, minimumCapacity: 1, maximumCapacity: 4, positionX: 130, positionY: 120, width: 70, height: 60, shape: 'square', bookable: true, active: true },
-        { name: 'B3', area: indoorArea._id, capacity: 4, minimumCapacity: 1, maximumCapacity: 4, positionX: 220, positionY: 120, width: 70, height: 60, shape: 'square', bookable: true, active: true },
-        { name: 'B4', area: indoorArea._id, capacity: 4, minimumCapacity: 1, maximumCapacity: 4, positionX: 310, positionY: 120, width: 70, height: 60, shape: 'square', bookable: true, active: true },
+        // Row B (3–4 guests)
+        { name: 'B1', area: indoorArea._id, capacity: 4, minimumCapacity: 3, maximumCapacity: 4, positionX: 40, positionY: 120, width: 70, height: 60, shape: 'square', bookable: true, active: true },
+        { name: 'B2', area: indoorArea._id, capacity: 4, minimumCapacity: 3, maximumCapacity: 4, positionX: 130, positionY: 120, width: 70, height: 60, shape: 'square', bookable: true, active: true },
+        { name: 'B3', area: indoorArea._id, capacity: 4, minimumCapacity: 3, maximumCapacity: 4, positionX: 220, positionY: 120, width: 70, height: 60, shape: 'square', bookable: true, active: true },
+        { name: 'B4', area: indoorArea._id, capacity: 4, minimumCapacity: 3, maximumCapacity: 4, positionX: 310, positionY: 120, width: 70, height: 60, shape: 'square', bookable: true, active: true },
 
-        // Row C (2 seats)
+        // Row C (1–2 guests)
         { name: 'C1', area: indoorArea._id, capacity: 2, minimumCapacity: 1, maximumCapacity: 2, positionX: 40, positionY: 210, width: 55, height: 50, shape: 'square', bookable: true, active: true },
         { name: 'C2', area: indoorArea._id, capacity: 2, minimumCapacity: 1, maximumCapacity: 2, positionX: 130, positionY: 210, width: 55, height: 50, shape: 'square', bookable: true, active: true },
         { name: 'C3', area: indoorArea._id, capacity: 2, minimumCapacity: 1, maximumCapacity: 2, positionX: 220, positionY: 210, width: 55, height: 50, shape: 'square', bookable: true, active: true },
 
-        // Outdoor 01 - 10 (2 seats)
+        // Outdoor 01 - 10 (1–2 guests)
         { name: 'Outdoor 01', area: outdoorArea._id, capacity: 2, minimumCapacity: 1, maximumCapacity: 2, positionX: 30, positionY: 30, width: 50, height: 50, shape: 'round', bookable: true, active: true },
         { name: 'Outdoor 02', area: outdoorArea._id, capacity: 2, minimumCapacity: 1, maximumCapacity: 2, positionX: 100, positionY: 30, width: 50, height: 50, shape: 'round', bookable: true, active: true },
         { name: 'Outdoor 03', area: outdoorArea._id, capacity: 2, minimumCapacity: 1, maximumCapacity: 2, positionX: 170, positionY: 30, width: 50, height: 50, shape: 'round', bookable: true, active: true },
@@ -69,12 +69,22 @@ const seedData = async () => {
         { name: 'Outdoor 05', area: outdoorArea._id, capacity: 2, minimumCapacity: 1, maximumCapacity: 2, positionX: 310, positionY: 30, width: 50, height: 50, shape: 'round', bookable: true, active: true },
         { name: 'Outdoor 06', area: outdoorArea._id, capacity: 2, minimumCapacity: 1, maximumCapacity: 2, positionX: 30, positionY: 110, width: 50, height: 50, shape: 'round', bookable: true, active: true },
         { name: 'Outdoor 07', area: outdoorArea._id, capacity: 2, minimumCapacity: 1, maximumCapacity: 2, positionX: 100, positionY: 110, width: 50, height: 50, shape: 'round', bookable: true, active: true },
-        { name: 'Outdoor 08', area: outdoorArea._id, capacity: 2, minimumCapacity: 1, maximumCapacity: 2, shape: 'round', positionX: 170, positionY: 110, width: 50, height: 50, shape: 'round', bookable: true, active: true },
+        { name: 'Outdoor 08', area: outdoorArea._id, capacity: 2, minimumCapacity: 1, maximumCapacity: 2, positionX: 170, positionY: 110, width: 50, height: 50, shape: 'round', bookable: true, active: true },
         { name: 'Outdoor 09', area: outdoorArea._id, capacity: 2, minimumCapacity: 1, maximumCapacity: 2, positionX: 240, positionY: 110, width: 50, height: 50, shape: 'round', bookable: true, active: true },
         { name: 'Outdoor 10', area: outdoorArea._id, capacity: 2, minimumCapacity: 1, maximumCapacity: 2, positionX: 310, positionY: 110, width: 50, height: 50, shape: 'round', bookable: true, active: true },
       ]);
 
       console.log('🌱 Seeded default RestaurantAreas and RestaurantTables');
+    } else {
+      // Sync tier minimum capacities on existing seeded Row A / Row B tables
+      await RestaurantTable.updateMany(
+        { name: { $in: ['A1', 'A2'] }, capacity: 6, minimumCapacity: 1 },
+        { $set: { minimumCapacity: 5 } }
+      );
+      await RestaurantTable.updateMany(
+        { name: { $in: ['B1', 'B2', 'B3', 'B4'] }, capacity: 4, minimumCapacity: 1 },
+        { $set: { minimumCapacity: 3 } }
+      );
     }
 
     // 4. Menu Items

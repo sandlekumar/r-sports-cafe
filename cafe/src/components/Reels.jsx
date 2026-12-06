@@ -41,22 +41,40 @@ export default function Reels() {
   // Fetch live reels from backend API
   useEffect(() => {
     let cancelled = false;
-    const SERVER_URL = import.meta.env.VITE_SERVER_URL || 'http://localhost:5000';
+    const SERVER_URL = import.meta.env.VITE_SERVER_URL || '';
+    const cleanUrl = (u) => {
+      if (!u) return '';
+      if (u.startsWith('http') || u.startsWith('/src')) return u;
+      return SERVER_URL ? `${SERVER_URL}${u.startsWith('/') ? '' : '/'}${u}` : (u.startsWith('/') ? u : `/${u}`);
+    };
     apiClient('/reels')
       .then((d) => {
         if (!cancelled && d.success && d.data.length > 0) {
-          const formatted = d.data.map((r, idx) => ({
-            id: r._id || idx + 1,
-            src: r.videoUrl.startsWith('http') || r.videoUrl.startsWith('/src') ? r.videoUrl : `${SERVER_URL}${r.videoUrl}`,
-            poster: r.thumbnailUrl ? (r.thumbnailUrl.startsWith('http') ? r.thumbnailUrl : `${SERVER_URL}${r.thumbnailUrl}`) : undefined,
-            handle: r.handle || '@rsports.cafe',
-            caption: r.caption,
-            likes: r.likes || '1.2K',
-            comments: r.comments || '45',
-            tag: r.tag || 'HIGHLIGHTS',
-          }));
+          const validReels = d.data.filter((r) => r.videoUrl && !r.videoUrl.startsWith('blob:'));
+          let rawList = validReels;
+          if (validReels.length === 2) {
+            rawList = [...validReels, ...validReels];
+          } else if (validReels.length === 1) {
+            rawList = [...validReels, ...validReels, ...validReels];
+          }
+          const formatted = rawList.map((r, idx) => {
+            let posterUrl = r.thumbnailUrl ? cleanUrl(r.thumbnailUrl) : undefined;
+            if (!posterUrl && r.videoUrl && r.videoUrl.includes('cloudinary.com')) {
+              posterUrl = r.videoUrl.replace(/\.[a-zA-Z0-9]+$/, '.jpg');
+            }
+            return {
+              id: `${r._id || idx}-${idx}`,
+              src: cleanUrl(r.videoUrl),
+              poster: posterUrl,
+              handle: r.handle || '@rsports.cafe',
+              caption: r.caption,
+              likes: r.likes || '1.2K',
+              comments: r.comments || '45',
+              tag: r.tag || 'HIGHLIGHTS',
+            };
+          });
           setReelsList(formatted);
-          setCarouselIndex(Math.floor(formatted.length / 2));
+          setCarouselIndex(0);
           setMutedStates(formatted.map(() => true));
           setPlayingStates(formatted.map(() => false));
           setProgressStates(formatted.map(() => 0));
@@ -72,19 +90,21 @@ export default function Reels() {
 
   /* ── Scroll-based video play/pause — only for visible adjacent videos ── */
   useEffect(() => {
-    if (!sectionVisible) return;
+    if (!sectionVisible || reelsList.length === 0) return;
     
+    const len = reelsList.length;
+    const leftIdx = (carouselIndex - 1 + len) % len;
+    const rightIdx = (carouselIndex + 1) % len;
+
     const observers = videoRefs.current.map((video, i) => {
       if (!video) return null;
+      const isVisibleSlot = i === carouselIndex || i === leftIdx || i === rightIdx;
+
       const observer = new IntersectionObserver(
         ([entry]) => {
-          if (entry.isIntersecting) {
-            // Only play center and adjacent videos
-            const distance = Math.abs(i - carouselIndex);
-            if (distance <= 1) {
-              video.play().catch(() => {});
-              setPlayingStates(prev => { const n = [...prev]; n[i] = true; return n; });
-            }
+          if (entry.isIntersecting && isVisibleSlot) {
+            video.play().catch(() => {});
+            setPlayingStates(prev => { const n = [...prev]; n[i] = true; return n; });
           } else {
             video.pause();
             setPlayingStates(prev => { const n = [...prev]; n[i] = false; return n; });
@@ -99,17 +119,15 @@ export default function Reels() {
     return () => {
       observers.forEach(obs => obs?.disconnect());
     };
-  }, [sectionVisible, carouselIndex]);
+  }, [sectionVisible, carouselIndex, reelsList.length]);
 
   /* ── Progress tracking — only for visible center reel ──────────────── */
   useEffect(() => {
-    if (!sectionVisible) return;
+    if (!sectionVisible || reelsList.length === 0) return;
     
     const intervals = videoRefs.current.map((video, i) => {
       if (!video) return null;
-      // Only track progress for center and adjacent cards
-      const distance = Math.abs(i - carouselIndex);
-      if (distance > 1) return null;
+      if (i !== carouselIndex) return null;
       
       return setInterval(() => {
         if (video.duration) {
@@ -119,11 +137,11 @@ export default function Reels() {
             return n;
           });
         }
-      }, 200); // Reduced from 100ms to 200ms
+      }, 200);
     });
     progressIntervals.current = intervals;
     return () => intervals.forEach(id => id && clearInterval(id));
-  }, [sectionVisible, carouselIndex]);
+  }, [sectionVisible, carouselIndex, reelsList.length]);
 
   const toggleMute = (index) => {
     const video = videoRefs.current[index];
@@ -145,12 +163,27 @@ export default function Reels() {
   };
 
   const handleNext = () => {
-    setCarouselIndex(prev => Math.min(prev + 1, reelsList.length - 1));
+    setCarouselIndex(prev => (prev + 1) % reelsList.length);
   };
 
   const handlePrev = () => {
-    setCarouselIndex(prev => Math.max(prev - 1, 0));
+    setCarouselIndex(prev => (prev - 1 + reelsList.length) % reelsList.length);
   };
+
+  // Auto-play the active center reel immediately when slide changes
+  useEffect(() => {
+    if (!sectionVisible || reelsList.length === 0) return;
+    const centerVideo = videoRefs.current[carouselIndex];
+    if (centerVideo) {
+      centerVideo.currentTime = 0;
+      centerVideo.play().catch(() => {});
+      setPlayingStates(prev => {
+        const n = [...prev];
+        n[carouselIndex] = true;
+        return n;
+      });
+    }
+  }, [carouselIndex, sectionVisible, reelsList.length]);
 
   const handleCardClick = (index) => {
     if (index === carouselIndex) {
@@ -161,19 +194,29 @@ export default function Reels() {
   };
 
   const getCardClass = (index) => {
+    const len = reelsList.length;
+    if (len <= 1) return 'center';
+
+    const leftIdx = (carouselIndex - 1 + len) % len;
+    const rightIdx = (carouselIndex + 1) % len;
+
     if (index === carouselIndex) return 'center';
-    if (index === carouselIndex - 1) return 'left';
-    if (index === carouselIndex + 1) return 'right';
-    if (index < carouselIndex - 1) return 'hidden-left';
-    if (index > carouselIndex + 1) return 'hidden-right';
-    return '';
+    if (index === leftIdx) return 'left';
+    if (index === rightIdx) return 'right';
+
+    const diff = (index - carouselIndex + len) % len;
+    if (diff > len / 2) return 'hidden-left';
+    return 'hidden-right';
   };
 
   /* ── Should this reel have its video loaded? ────────────────────────── */
   const shouldLoadVideo = (index) => {
     if (!sectionVisible) return false;
-    // Load center + 1 adjacent on each side
-    return Math.abs(index - carouselIndex) <= 1;
+    const len = reelsList.length;
+    if (len <= 3) return true;
+    const leftIdx = (carouselIndex - 1 + len) % len;
+    const rightIdx = (carouselIndex + 1) % len;
+    return index === carouselIndex || index === leftIdx || index === rightIdx;
   };
 
   /* ── Fullscreen Reel Viewer ─────────────────────────────────────────── */
@@ -211,12 +254,12 @@ export default function Reels() {
   return (
     <section
       ref={sectionRef}
-      className="reels-section relative py-20 xs:py-24 sm:py-28 md:py-40 px-4 xs:px-5 sm:px-6 md:px-20 overflow-hidden"
+      className="reels-section relative py-12 xs:py-16 sm:py-20 md:py-24 px-4 xs:px-5 sm:px-6 md:px-20 overflow-hidden"
       id="reels"
       style={{ background: 'linear-gradient(180deg, #0A0A0A 0%, #111111 50%, #050505 100%)' }}
     >
       {/* ── Section Header ────────────────────────────────────────────── */}
-      <div ref={headerRevealRef} className="max-w-7xl mx-auto mb-12 xs:mb-14 sm:mb-16 md:mb-24 reveal-up" style={{ '--delay': '0s' }}>
+      <div ref={headerRevealRef} className="max-w-7xl mx-auto mb-8 sm:mb-10 md:mb-12 reveal-up" style={{ '--delay': '0s' }}>
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-8">
           <div>
             <div className="flex items-center gap-3 mb-5">
@@ -242,8 +285,8 @@ export default function Reels() {
             <button 
               className="carousel-nav-btn prev"
               onClick={handlePrev}
-              disabled={carouselIndex === 0}
-              style={{ opacity: carouselIndex === 0 ? 0.3 : 1, cursor: carouselIndex === 0 ? 'not-allowed' : 'pointer' }}
+
+
             >
               <svg className="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                 <polyline points="15 18 9 12 15 6" />
@@ -258,9 +301,9 @@ export default function Reels() {
               onDragEnd={(e, { offset, velocity }) => {
                 const swipe = Math.abs(offset.x) * velocity.x;
                 if (swipe < -500 || offset.x < -60) {
-                  if (carouselIndex < reelsList.length - 1) handleNext();
+                  handleNext();
                 } else if (swipe > 500 || offset.x > 60) {
-                  if (carouselIndex > 0) handlePrev();
+                  handlePrev();
                 }
               }}
             >
@@ -280,14 +323,29 @@ export default function Reels() {
                   src={reel.src}
                   poster={reel.poster}
                   muted
-                  loop
+                  onEnded={() => {
+                    if (index === carouselIndex) {
+                      setCarouselIndex(prev => (prev + 1) % reelsList.length);
+                    }
+                  }}
                   playsInline
-                  preload="none"
+                  preload="metadata"
                   className="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
                 />
               ) : (
-                <div className="absolute inset-0 w-full h-full bg-gradient-to-b from-neutral-900 to-black flex items-center justify-center">
-                  <div className="w-12 h-12 rounded-full bg-white/10 backdrop-blur-md border border-[#D4AF37]/30 flex items-center justify-center shadow-[0_0_15px_rgba(212,175,55,0.2)]">
+                <div className="absolute inset-0 w-full h-full bg-neutral-900 overflow-hidden flex items-center justify-center">
+                  {reel.poster ? (
+                    <img
+                      src={reel.poster}
+                      alt={reel.caption || 'Reel'}
+                      className="absolute inset-0 w-full h-full object-cover opacity-60"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  ) : (
+                    <div className="absolute inset-0 w-full h-full bg-gradient-to-b from-neutral-900 to-black" />
+                  )}
+                  <div className="relative z-10 w-12 h-12 rounded-full bg-white/10 backdrop-blur-none md:backdrop-blur-md border border-[#D4AF37]/30 flex items-center justify-center shadow-[0_0_15px_rgba(212,175,55,0.2)]">
                     <svg className="w-5 h-5 text-[#D4AF37] ml-0.5" viewBox="0 0 24 24" fill="currentColor">
                       <polygon points="5,3 19,12 5,21" />
                     </svg>
@@ -390,8 +448,8 @@ export default function Reels() {
             <button 
               className="carousel-nav-btn next"
               onClick={handleNext}
-              disabled={carouselIndex === reelsList.length - 1}
-              style={{ opacity: carouselIndex === reelsList.length - 1 ? 0.3 : 1, cursor: carouselIndex === reelsList.length - 1 ? 'not-allowed' : 'pointer' }}
+
+
             >
               <svg className="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                 <polyline points="9 18 15 12 9 6" />
@@ -439,7 +497,7 @@ export default function Reels() {
                 src={reelsList[activeReel].src}
                 poster={reelsList[activeReel].poster}
                 autoPlay
-                loop
+                onEnded={() => setActiveReel(prev => (prev + 1) % reelsList.length)}
                 playsInline
                 muted={mutedStates[activeReel]}
                 className="w-full h-full object-cover"

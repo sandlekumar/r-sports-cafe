@@ -10,8 +10,9 @@ import bgImage from '../assets/tasteandplay/hero.webp';
 export default function Booking() {
   const [formData, setFormData] = useState({
     name: '',
+    phone: '',
     email: '',
-    service: 'elite-membership',
+    service: 'Cricket/Football Turf Booking',
     date: '',
     time: '',
   });
@@ -43,10 +44,10 @@ export default function Booking() {
       setIsSubmitted(true);
       setTimeout(() => {
         setIsSubmitted(false);
-        setFormData({ name: '', email: '', service: 'elite-membership', date: '', time: '' });
+        setFormData({ name: '', phone: '', email: '', service: 'Cricket/Football Turf Booking', date: '', time: '' });
         
         // Track Form Submission (Booking Completed / Event Enquiry)
-        if (formData.service === 'events-parties') {
+        if (formData.service === 'Events Booking') {
           trackEvent('Event Enquiry', 'Form Submission', 'Booking Section');
         } else {
           trackEvent('Booking Completed', 'Form Submission', `Service: ${formData.service}`);
@@ -61,7 +62,7 @@ export default function Booking() {
   return (
     <section 
       ref={sectionRef}
-      className="relative w-full min-h-[90vh] flex items-center justify-center py-16 xs:py-20 sm:py-24 md:py-32 px-4 xs:px-5 sm:px-6 md:px-16 overflow-hidden bg-[#0A0A0A]"
+      className="relative w-full min-h-[90svh] md:min-h-[90vh] flex items-center justify-center py-16 xs:py-20 sm:py-24 md:py-32 px-4 xs:px-5 sm:px-6 md:px-16 overflow-hidden bg-[#0A0A0A]"
       id="booking"
     >
       {/* Aesthetic Background */}
@@ -101,11 +102,12 @@ export default function Booking() {
           <div ref={addressRef} className="mt-8 reveal-up" style={{ '--delay': '0.45s' }}>
             <p className="font-inter text-white text-[14px] leading-relaxed mb-6 opacity-80">
               <strong className="font-logo font-bold text-white text-[16px] tracking-wider">R SPORTS & CAFE</strong><br/>
-              SNR Nagar, 4/4,<br/>
-              Caldwell Colony,<br/>
+              Annammal College Opposite,<br/>
+              Thiruchendur Road,<br/>
               Thoothukudi,<br/>
               Tamil Nadu – 628003<br/>
-              <span className="text-[#D4AF37] mt-2 block">Phone: +91 73585 85151</span>
+              <span className="text-[#D4AF37] mt-2 block">Cafe & Table Booking: +91 73585 85151</span>
+              <span className="text-[#D4AF37] mt-1 block">Turf Booking: +91 78454 57171</span>
             </p>
             <div className="flex items-center gap-6 md:gap-8">
               <a 
@@ -139,7 +141,7 @@ export default function Booking() {
 
         {/* Right Side: Glassmorphic Form */}
         <div ref={formColRef} className="lg:w-1/2 w-full relative reveal-up" style={{ '--delay': '0.6s' }}>
-          <div className="relative z-10 bg-white/5 backdrop-blur-xl border border-white/10 rounded-[20px] xs:rounded-[24px] sm:rounded-[32px] p-5 xs:p-6 sm:p-8 md:p-12 shadow-[0_20px_40px_rgba(0,0,0,0.3)]">
+          <div className="relative z-10 bg-[#121214]/95 md:bg-white/5 backdrop-blur-none md:backdrop-blur-xl border border-white/10 rounded-[20px] xs:rounded-[24px] sm:rounded-[32px] p-5 xs:p-6 sm:p-8 md:p-12 shadow-[0_20px_40px_rgba(0,0,0,0.3)]">
             <AnimatePresence mode="wait">
               {!isSubmitted ? (
                 <motion.form 
@@ -161,16 +163,29 @@ export default function Booking() {
                     />
                   </div>
 
-                  {/* Email field */}
-                  <div className="flex flex-col">
-                    <label className="font-sans text-[11px] font-semibold tracking-[0.15em] text-white/60 uppercase mb-2 ml-1">
-                      EMAIL ADDRESS
-                    </label>
-                    <input 
-                      type="email" name="email" required value={formData.email} onChange={handleInputChange}
-                      placeholder="Enter your email"
-                      className="w-full bg-white/[0.03] border border-white/10 rounded-xl px-5 py-3.5 sm:py-4 text-[15px] sm:text-[16px] font-sans text-white placeholder-white/20 focus:outline-none focus:border-[#D4AF37]/60 focus:bg-white/[0.06] transition-all duration-300"
-                    />
+                  {/* Phone & Email fields */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 sm:gap-6">
+                    <div className="flex flex-col">
+                      <label className="font-sans text-[11px] font-semibold tracking-[0.15em] text-white/60 uppercase mb-2 ml-1">
+                        MOBILE NUMBER
+                      </label>
+                      <input 
+                        type="tel" name="phone" required value={formData.phone} onChange={handleInputChange}
+                        placeholder="10-digit mobile"
+                        maxLength="10"
+                        className="w-full bg-white/[0.03] border border-white/10 rounded-xl px-5 py-3.5 sm:py-4 text-[15px] sm:text-[16px] font-sans text-white placeholder-white/20 focus:outline-none focus:border-[#D4AF37]/60 focus:bg-white/[0.06] transition-all duration-300"
+                      />
+                    </div>
+                    <div className="flex flex-col">
+                      <label className="font-sans text-[11px] font-semibold tracking-[0.15em] text-white/60 uppercase mb-2 ml-1">
+                        EMAIL ADDRESS
+                      </label>
+                      <input 
+                        type="email" name="email" required value={formData.email} onChange={handleInputChange}
+                        placeholder="Enter your email"
+                        className="w-full bg-white/[0.03] border border-white/10 rounded-xl px-5 py-3.5 sm:py-4 text-[15px] sm:text-[16px] font-sans text-white placeholder-white/20 focus:outline-none focus:border-[#D4AF37]/60 focus:bg-white/[0.06] transition-all duration-300"
+                      />
+                    </div>
                   </div>
 
                   {/* Service selection */}
@@ -183,11 +198,13 @@ export default function Booking() {
                         name="service" value={formData.service} onChange={handleInputChange}
                         className="w-full bg-white/[0.03] border border-white/10 rounded-xl px-5 py-3.5 sm:py-4 text-[15px] sm:text-[16px] font-sans text-white focus:outline-none focus:border-[#D4AF37]/60 focus:bg-white/[0.06] transition-all duration-300 appearance-none cursor-pointer"
                       >
-                        <option value="elite-membership" className="bg-[#111] text-white">ELITE MEMBERSHIP INQUIRY</option>
-                        <option value="turf-booking" className="bg-[#111] text-white">TURF COURT RESERVATION</option>
-                        <option value="table-booking" className="bg-[#111] text-white">TABLE BOOKING</option>
-                        <option value="gastronomy-booking" className="bg-[#111] text-white">GASTRONOMY RESERVATION</option>
-                        <option value="private-event" className="bg-[#111] text-white">PRIVATE EVENT HIRE</option>
+                        <option value="Cricket/Football Turf Booking" className="bg-[#111] text-white">Cricket/Football Turf Booking</option>
+                        <option value="Pickleball Court Booking" className="bg-[#111] text-white">Pickleball Court Booking</option>
+                        <option value="Cricket Coaching" className="bg-[#111] text-white">Cricket Coaching</option>
+                        <option value="Pickleball Coaching" className="bg-[#111] text-white">Pickleball Coaching</option>
+                        <option value="Cafe Table Booking" className="bg-[#111] text-white">Cafe Table Booking</option>
+                        <option value="Events Booking" className="bg-[#111] text-white">Events Booking</option>
+                        <option value="Other Enquiries" className="bg-[#111] text-white">Other Enquiries</option>
                       </select>
                       <div className="absolute right-5 top-1/2 -translate-y-1/2 pointer-events-none text-white/50">
                         <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="2"><path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" /></svg>

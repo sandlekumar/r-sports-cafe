@@ -20,6 +20,7 @@ const bookingHistorySchema = new mongoose.Schema(
         'CREATED',
         'CONFIRMED',
         'STATUS_CHANGED',
+        'STATUS_CHANGE',
         'DATE_CHANGED',
         'TIME_CHANGED',
         'TABLE_CHANGED',

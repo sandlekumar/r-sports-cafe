@@ -23,7 +23,7 @@ const notificationSchema = new mongoose.Schema(
     // The target entity (booking, event, etc.)
     refModel: {
       type: String,
-      enum: ['TableBooking', 'EventBooking', 'ContactEnquiry'],
+      enum: ['TableBooking', 'EventBooking', 'ContactEnquiry', 'Booking'],
     },
     ref: {
       type: mongoose.Schema.Types.ObjectId,

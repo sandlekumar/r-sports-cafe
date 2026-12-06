@@ -19,23 +19,21 @@ import coffeeImg from '../assets/signature_coffee.webp';
 
 gsap.registerPlugin(ScrollTrigger);
 
-/* ─── Animation variants ─── */
+/* ─── Animation variants (optimized for 60fps GPU transform & opacity) ─── */
 const imageVariants = {
   enter: (dir) => ({
     x: dir > 0 ? 120 : -120,
     opacity: 0,
     scale: 0.82,
-    rotateY: dir > 0 ? 18 : -18,
-    filter: 'blur(12px)',
+    rotateY: dir > 0 ? 12 : -12,
   }),
   center: {
     x: 0,
     opacity: 1,
     scale: 1,
     rotateY: 0,
-    filter: 'blur(0px)',
     transition: {
-      duration: 0.7,
+      duration: 0.6,
       ease: [0.16, 1, 0.3, 1],
     },
   },
@@ -43,10 +41,9 @@ const imageVariants = {
     x: dir > 0 ? -120 : 120,
     opacity: 0,
     scale: 0.82,
-    rotateY: dir > 0 ? -18 : 18,
-    filter: 'blur(12px)',
+    rotateY: dir > 0 ? -12 : 12,
     transition: {
-      duration: 0.45,
+      duration: 0.4,
       ease: [0.55, 0, 1, 0.45],
     },
   }),
@@ -83,8 +80,14 @@ function MenuCardMedia({ item, direction, activeIndex, sectionVisible }) {
   );
 
   useEffect(() => {
-    const handleResize = () => setIsMobile(window.innerWidth < 768);
-    window.addEventListener('resize', handleResize);
+    let lastW = typeof window !== 'undefined' ? window.innerWidth : 0;
+    const handleResize = () => {
+      if (window.innerWidth !== lastW) {
+        lastW = window.innerWidth;
+        setIsMobile(window.innerWidth < 768);
+      }
+    };
+    window.addEventListener('resize', handleResize, { passive: true });
     return () => window.removeEventListener('resize', handleResize);
   }, []);
 
@@ -123,7 +126,7 @@ function MenuCardMedia({ item, direction, activeIndex, sectionVisible }) {
   }, [item]);
 
   const rawVideo = item.video_loop_url || item.video;
-  const SERVER_URL = import.meta.env.VITE_SERVER_URL || 'http://localhost:5000';
+  const SERVER_URL = import.meta.env.VITE_SERVER_URL || '';
 
   const videoUrl = rawVideo
     ? (rawVideo.startsWith('http') || rawVideo.startsWith('data:') || rawVideo.startsWith('blob:') || rawVideo.startsWith('/src')
@@ -186,6 +189,8 @@ function MenuCardMedia({ item, direction, activeIndex, sectionVisible }) {
             key={`img-${item.id || activeIndex}`}
             src={photoUrl || burgerImg}
             alt={item.name}
+            loading="lazy"
+            decoding="async"
             custom={direction}
             variants={imageVariants}
             initial="enter"
@@ -201,9 +206,52 @@ function MenuCardMedia({ item, direction, activeIndex, sectionVisible }) {
   );
 }
 
+const DEFAULT_MENU_ITEMS = [
+  {
+    id: 1,
+    category: 'SIGNATURE BURGER',
+    name: 'THE OVERLOAD BURGER',
+    desc: 'A heavy double chicken burger, 2 layers of chicken, cheese, fried egg and fresh veggies.',
+    price: '₹350',
+    accent: '#D4AF37',
+    photo: burgerImg,
+    tags: ['Best Seller', 'Chef Special'],
+  },
+  {
+    id: 2,
+    category: 'ARTISAN PIZZA',
+    name: 'CLASSIC PEPPERONI SUPREME',
+    desc: 'Hand-stretched crust, premium pepperoni, mozzarella, Italian tomato sauce & fresh basil.',
+    price: '₹410',
+    accent: '#E07A5F',
+    photo: pizzaImg,
+    tags: ['Stone Baked', 'Signature'],
+  },
+  {
+    id: 3,
+    category: 'FRESH COLD PRESSED',
+    name: 'TENDER COCONUT COOLER',
+    desc: 'Fresh tender coconut water, coconut pulp, pomegranate, and cooling mint.',
+    price: '₹190',
+    accent: '#81B29A',
+    photo: juiceImg,
+    tags: ['Natural', 'Refreshing'],
+  },
+  {
+    id: 4,
+    category: 'SPECIALTY BREW',
+    name: 'THOOTHUKUDI MACARON COFFEE',
+    desc: 'Indulgent coffee inspired by local Thoothukudi macarons, topped with a velvety cloud foam.',
+    price: '₹310',
+    accent: '#B58A55',
+    photo: coffeeImg,
+    tags: ['Local Icon', 'Cold Brew'],
+  },
+];
+
 export default function Menu() {
   const [[activeIndex, direction], setPage] = useState([0, 0]);
-  const [menuItems, setMenuItems] = useState([]);
+  const [menuItems, setMenuItems] = useState(DEFAULT_MENU_ITEMS);
 
   const sectionRef = useRef(null);
   const catRef = useRef(null);
@@ -216,7 +264,7 @@ export default function Menu() {
   // Fetch backend menu items if available
   useEffect(() => {
     let cancelled = false;
-    const SERVER_URL = import.meta.env.VITE_SERVER_URL || 'http://localhost:5000';
+    const SERVER_URL = import.meta.env.VITE_SERVER_URL || '';
     apiClient('/menu')
       .then((d) => {
         if (!cancelled && d.success && d.data.length > 0) {
@@ -290,7 +338,7 @@ export default function Menu() {
 
   if (menuItems.length === 0) {
     return (
-      <section ref={sectionRef} id="menu" className="relative w-full h-[100dvh] flex items-center justify-center bg-[#1a1a1a]">
+      <section ref={sectionRef} id="menu" className="relative w-full h-[100svh] md:h-screen flex items-center justify-center bg-[#1a1a1a]">
          <h2 className="text-[28px] md:text-[54px] font-bold text-white tracking-tight">Loading Menu...</h2>
       </section>
     );
@@ -302,7 +350,7 @@ export default function Menu() {
     <section
       ref={sectionRef}
       id="menu"
-      className="relative w-full min-h-screen bg-black text-lightText overflow-hidden flex flex-col justify-center py-20 lg:py-0"
+      className="relative w-full min-h-[100svh] md:min-h-screen bg-black text-lightText overflow-hidden flex flex-col justify-center py-20 lg:py-0"
       style={{ backgroundColor: 'black' }}
     >
       <CoffeeCupSketch className="absolute top-8 right-8 w-24 h-24 text-lightText/10 pointer-events-none select-none hidden md:block z-0" />
@@ -430,13 +478,13 @@ export default function Menu() {
           />
 
           {/* CTA */}
-          <div ref={ctaRef} className="mt-4 lg:mt-0">
+          <div ref={ctaRef} className="mt-4 lg:mt-0 pointer-events-auto z-20">
             <Link
               to="/menu"
-              className="group relative inline-flex items-center gap-3 bg-lightText text-darkBg px-10 py-4 rounded-full font-sans text-[13px] font-medium tracking-[0.12em] uppercase overflow-hidden transition-all duration-300 hover:bg-lightText/90 active:scale-95 shadow-[0_0_20px_rgba(255,255,255,0.1)] hover:shadow-[0_0_30px_rgba(255,255,255,0.2)]"
+              className="group relative inline-flex items-center gap-3 bg-lightText text-darkBg px-10 py-4 rounded-full font-sans text-[13px] font-medium tracking-[0.12em] uppercase overflow-hidden transition-all duration-300 hover:bg-lightText/90 active:scale-95 shadow-[0_0_20px_rgba(255,255,255,0.1)] hover:shadow-[0_0_30px_rgba(255,255,255,0.2)] cursor-pointer"
             >
-              <span className="relative z-10">Explore Menu</span>
-              <svg className="relative z-10 w-4 h-4 transform group-hover:translate-x-1 transition-transform duration-300" fill="none" stroke="currentColor" strokeWidth="1.5" viewBox="0 0 24 24">
+              <span className="relative z-10 font-bold">Explore Menu</span>
+              <svg className="relative z-10 w-4 h-4 transform group-hover:translate-x-1 transition-transform duration-300" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
                 <path d="M5 12h14M13 6l6 6-6 6" />
               </svg>
             </Link>
@@ -479,9 +527,9 @@ export default function Menu() {
           <button
             onClick={() => paginate(-1)}
             aria-label="Previous menu item"
-            className="menu-showcase-nav absolute left-2 md:-left-7 z-30 text-lightText bg-black/20 md:bg-transparent p-3 md:p-0 rounded-full backdrop-blur-md md:backdrop-blur-none"
+            className="menu-showcase-nav absolute left-2 md:-left-7 top-1/2 -translate-y-1/2 z-30 text-lightText bg-black/70 md:bg-transparent p-3 md:p-0 rounded-full backdrop-blur-none md:backdrop-blur-none cursor-pointer"
           >
-            <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="1.5" viewBox="0 0 24 24">
+            <svg className="w-5 h-5 -translate-x-0.5" fill="none" stroke="currentColor" strokeWidth="1.5" viewBox="0 0 24 24">
               <polyline points="15 18 9 12 15 6" />
             </svg>
           </button>
@@ -489,9 +537,9 @@ export default function Menu() {
           <button
             onClick={() => paginate(1)}
             aria-label="Next menu item"
-            className="menu-showcase-nav absolute right-2 md:-right-7 z-30 text-lightText bg-black/20 md:bg-transparent p-3 md:p-0 rounded-full backdrop-blur-md md:backdrop-blur-none"
+            className="menu-showcase-nav absolute right-2 md:-right-7 top-1/2 -translate-y-1/2 z-30 text-lightText bg-black/70 md:bg-transparent p-3 md:p-0 rounded-full backdrop-blur-none md:backdrop-blur-none cursor-pointer"
           >
-            <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="1.5" viewBox="0 0 24 24">
+            <svg className="w-5 h-5 translate-x-0.5" fill="none" stroke="currentColor" strokeWidth="1.5" viewBox="0 0 24 24">
               <polyline points="9 18 15 12 9 6" />
             </svg>
           </button>

@@ -59,7 +59,7 @@ export default function MagneticButton({ children, strength = 0.3, className = '
   }, [handleMove, handleLeave]);
 
   return (
-    <div ref={ref} className={`inline-block ${className}`} style={{ willChange: 'transform' }}>
+    <div ref={ref} className={`inline-block pointer-events-auto ${className}`} style={{ willChange: 'transform' }}>
       {children}
     </div>
   );

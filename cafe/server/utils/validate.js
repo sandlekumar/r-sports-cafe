@@ -4,7 +4,7 @@
  * Backend validation is mandatory regardless of frontend validation.
  */
 
-const PHONE_REGEX = /^[+]?[\d\s\-().]{7,15}$/;
+const PHONE_REGEX = /^[+]?\d{10,15}$/;
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 const TIME_REGEX = /^([0-1]?\d|2[0-3]):[0-5]\d$/;
@@ -18,23 +18,32 @@ const validators = {
   },
 
   phone: (val) => {
-    if (!val) return 'Phone number is required';
-    if (!PHONE_REGEX.test(val)) return 'Invalid phone number format';
+    if (!val || !String(val).trim()) return 'Mobile number is required';
+    const cleaned = String(val).replace(/[\s\-().]/g, '');
+    if (!PHONE_REGEX.test(cleaned)) return 'Please enter a valid 10-digit mobile number';
     return null;
   },
 
   email: (val) => {
-    if (!val) return null; // email is often optional
-    if (!EMAIL_REGEX.test(val)) return 'Invalid email address';
+    if (!val || typeof val !== 'string' || !val.trim()) return 'Email address is required';
+    if (!EMAIL_REGEX.test(val.trim())) return 'Invalid email address';
+    return null;
+  },
+
+  optionalEmail: (val) => {
+    if (!val) return null;
+    if (!EMAIL_REGEX.test(val.trim())) return 'Invalid email address';
     return null;
   },
 
   date: (val) => {
     if (!val) return 'Date is required';
     if (!DATE_REGEX.test(val)) return 'Date must be in YYYY-MM-DD format';
-    const parsed = new Date(val);
-    if (isNaN(parsed.getTime())) return 'Invalid date';
-    if (parsed < new Date(new Date().setHours(0, 0, 0, 0))) return 'Date cannot be in the past';
+    const [y, m, d] = val.split('-').map(Number);
+    const now = new Date();
+    const todayNum = now.getFullYear() * 10000 + (now.getMonth() + 1) * 100 + now.getDate();
+    const targetNum = y * 10000 + m * 100 + d;
+    if (targetNum < todayNum) return 'Date cannot be in the past';
     return null;
   },
 

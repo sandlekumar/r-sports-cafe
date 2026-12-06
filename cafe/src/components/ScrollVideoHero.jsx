@@ -8,6 +8,7 @@ import RevealText from './RevealText';
 const muralPngPath = new URL('../assets/architectural-sketch-collage.png.webp', import.meta.url).href;
 
 gsap.registerPlugin(ScrollTrigger);
+ScrollTrigger.config({ ignoreMobileResize: true });
 
 /* ─── Dust particles ────────────────────────────────────────────────────── */
 const DUST_PARTICLES = Array.from({ length: 22 }, (_, i) => ({
@@ -63,9 +64,22 @@ export default function ScrollVideoHero() {
 
   /* ── Responsive window tracker ───────────────────────────────────────── */
   useEffect(() => {
-    const handleResize = () => setIsMobile(window.innerWidth < 768);
-    window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
+    let resizeTimer = null;
+    let lastW = typeof window !== 'undefined' ? window.innerWidth : 0;
+    const handleResize = () => {
+      // Only recalculate when window width changes (ignore mobile address bar height resize)
+      if (window.innerWidth === lastW) return;
+      lastW = window.innerWidth;
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(() => {
+        setIsMobile(window.innerWidth < 768);
+      }, 150);
+    };
+    window.addEventListener('resize', handleResize, { passive: true });
+    return () => {
+      window.removeEventListener('resize', handleResize);
+      clearTimeout(resizeTimer);
+    };
   }, []);
 
   /* ── Lazy load mural image on intersection (desktop) / eager (mobile) ── */
@@ -100,202 +114,161 @@ export default function ScrollVideoHero() {
     if (!canvasEl) return;
 
     // ── MOBILE: CSS sticky + Lenis scroll driven animations ──
+// ── MOBILE: Cinematic Box with Luxury Flash Effect & Text Reveal ──
     if (mobile) {
-      // ═══════════════════════════════════════════════════════════════════════
-      // MOBILE-ONLY: Use CSS position:sticky on pinRef (works with Lenis!)
-      // GSAP pin (position:fixed) breaks when Lenis is active because Lenis
-      // intercepts window.scroll and GSAP ScrollTrigger reads window.scrollY=0.
-      //
-      // Instead: pinRef gets sticky via CSS class, and we drive all GSAP
-      // tweens by manually reading Lenis scroll progress from containerRef bounds.
-      //
-      // Container = 350vh. Sticky range = 350vh - 100vh = 250vh
-      //
-      //   Viewport  | 250vh px | progress per px
-      //   ----------|----------|----------------
-      //   300px     |  750px   | 1/750  ≈ 0.00133
-      //   390px     |  975px   | 1/975  ≈ 0.00103
-      //   414px     | 1035px   | 1/1035 ≈ 0.00097
-      //   500px     | 1250px   | 1/1250 ≈ 0.00080
-      //
-      //   Phase distribution (0 = enter sticky, 1 = exit sticky):
-      //   Video scrub  : 0.00 → 0.25
-      //   Shrink        : 0.20 → 0.40
-      //   Mural          : 0.30 → 0.45
-      //   Title + CTA    : 0.40 → 0.58
-      //   Hold / dwell   : 0.58 → 0.80
-      //   Exit           : 0.80 → 1.00
-      // ═══════════════════════════════════════════════════════════════════════
-
       const videoEl = canvasEl;
-      const pinEl = pinRef.current;
-      const cntEl = containerRef.current;
-      if (!pinEl || !cntEl) return;
-
-      // ── Make pinRef sticky via inline style ────────────────────────────
-      pinEl.style.position = '-webkit-sticky';
-      pinEl.style.position = 'sticky';
-      pinEl.style.top = '0px';
-      pinEl.style.transform = 'translateZ(0)';
-
-      // ── Initial set ────────────────────────────────────────────────────
-      gsap.set(imageFrameRef.current, { xPercent: -50, yPercent: -50 });
-      // Everything starts hidden except the video frame
-      gsap.set([artworkRef.current, '.svh-title-char', titleGlowRef.current,
-        '.svh-energy-line', ctaBoxRef.current], { autoAlpha: 0 });
-
-      // ── Scroll indicator entrance ──────────────────────────────────────
-      if (scrollIndicatorRef.current) {
-        gsap.fromTo(scrollIndicatorRef.current,
-          { opacity: 0, y: 15 },
-          { opacity: 1, y: 0, duration: 1, ease: 'power2.out', delay: 1.8 }
-        );
-      }
-
-      // ── Viewport-aware shrink sizing ───────────────────────────────────
       const vw = window.innerWidth;
 
       let shrinkW, shrinkH, shrinkR;
       if (vw <= 360) {
-        shrinkW = '94vw'; shrinkH = '40vh'; shrinkR = '14px';
+        shrinkW = '92vw'; shrinkH = '36svh'; shrinkR = '16px';
       } else if (vw <= 414) {
-        shrinkW = '92vw'; shrinkH = '42vh'; shrinkR = '16px';
-      } else if (vw <= 540) {
-        shrinkW = '90vw'; shrinkH = '44vh'; shrinkR = '18px';
-      } else if (vw <= 640) {
-        shrinkW = '88vw'; shrinkH = '46vh'; shrinkR = '20px';
+        shrinkW = '90vw'; shrinkH = '38svh'; shrinkR = '18px';
       } else {
-        shrinkW = '85vw'; shrinkH = '48vh'; shrinkR = '22px';
+        shrinkW = '88vw'; shrinkH = '40svh'; shrinkR = '20px';
       }
 
-      // ── Video autoPlay setup (mobile) ──────────────────────────────────
-      if (videoEl && videoEl.tagName === 'VIDEO') {
-        // Attempt to play just in case autoPlay is blocked initially
-        videoEl.play().catch(() => { });
-      }
-
-      // ── Easing helpers ─────────────────────────────────────────────────
-      const ease4 = (t) => t < 0.5 ? 8 * t * t * t * t : 1 - Math.pow(-2 * t + 2, 4) / 2; // power4.inOut
-      const ease3out = (t) => 1 - Math.pow(1 - t, 3);
-      const clamp01 = (v) => Math.max(0, Math.min(1, v));
-      const remap = (v, a, b) => clamp01((v - a) / (b - a)); // remap v from [a,b] to [0,1]
-
-      // Track animation state to avoid redundant GSAP calls
-      let lastProgress = -1;
-      let shrunkOnce = false;
-      let muralOnce = false;
-      let titleOnce = false;
-      let exitOnce = false;
-
-      // ── Main scroll handler ────────────────────────────────────────────
-      const onScroll = ({ scroll }) => {
-        const rect = cntEl.getBoundingClientRect();
-        const vh = window.innerHeight;
-        // How far has the container scrolled into the page?
-        // When rect.top = 0, progress = 0. When rect.top = -(containerH - vh), progress = 1.
-        const containerH = cntEl.offsetHeight;
-        const raw = -rect.top / (containerH - vh);
-        const p = clamp01(raw);
-
-        if (Math.abs(p - lastProgress) < 0.001) return; // Skip if no meaningful change
-        lastProgress = p;
-
-        // ── PHASE 1 (0.00–0.25): Scroll indicator fades out ───────────
-        if (p > 0.02 && scrollIndicatorRef.current) {
-          gsap.to(scrollIndicatorRef.current, { opacity: 0, y: -30, duration: 0.3, overwrite: true });
-        }
-
-        // ── PHASE 2 (0.20–0.40): Shrink to cinematic box ──────────────
-        const shrinkP = ease4(remap(p, 0.20, 0.40));
-        const startW_px = window.innerWidth;
-        const startH_px = vh;
-        // Parse target sizes (vw/vh units to px)
-        const targW_px = parseFloat(shrinkW) * 0.01 * window.innerWidth;
-        const targH_px = parseFloat(shrinkH) * 0.01 * vh;
-        const curW = startW_px + (targW_px - startW_px) * shrinkP;
-        const curH = startH_px + (targH_px - startH_px) * shrinkP;
-        const curR = parseFloat(shrinkR) * shrinkP;
-        const curBorder = shrinkP > 0.05 ? `1px solid rgba(17,17,17,${0.12 * shrinkP})` : '1px solid transparent';
-        const curShadow = shrinkP > 0.05
-          ? `0 ${15 * shrinkP}px ${40 * shrinkP}px rgba(0,0,0,${0.12 * shrinkP})`
-          : 'none';
+      // Initial Box Placement (already in cinematic box, no resize during scroll)
+      if (imageFrameRef.current) {
         gsap.set(imageFrameRef.current, {
-          width: curW, height: curH,
-          borderRadius: curR,
-          border: curBorder,
-          boxShadow: curShadow,
+          xPercent: -50,
+          yPercent: -50,
+          width: shrinkW,
+          height: shrinkH,
+          borderRadius: shrinkR,
+          border: '1px solid rgba(212,175,55,0.45)',
+          boxShadow: '0 16px 45px rgba(0,0,0,0.18)',
         });
+      }
 
-        if (p < 0.20) shrunkOnce = false;
+      // Prepare elements for entrance animation
+      gsap.set(artworkRef.current, { autoAlpha: 0.15, scale: 1.04 });
+      gsap.set('.svh-title-char', { autoAlpha: 0, rotationX: 45, scale: 0.8, y: 14 });
+      gsap.set('.svh-energy-line', { scaleX: 0, autoAlpha: 0 });
+      gsap.set(ctaBoxRef.current, { autoAlpha: 0, y: 20 });
+      if (titleGlowRef.current) gsap.set(titleGlowRef.current, { autoAlpha: 0, scale: 0.6 });
 
-        // ── PHASE 3 (0.30–0.45): Mural bleeds in ─────────────────────
-        const muralP = ease3out(remap(p, 0.30, 0.45));
-        gsap.set(artworkRef.current, {
-          autoAlpha: muralP * 0.25,
-          scale: 1 + (1.05 - 1) * (1 - muralP),
-        });
+      const runMobileEntrance = () => {
+        const tl = gsap.timeline();
 
-        // Golden border when mural is mostly visible
-        if (muralP > 0.7) {
-          const goldenT = remap(muralP, 0.7, 1);
-          gsap.set(imageFrameRef.current, {
-            border: `1px solid rgba(235,203,139,${0.6 * goldenT})`,
-            boxShadow: `0 0 ${50 * goldenT}px rgba(235,203,139,${0.3 * goldenT}), 0 30px 80px rgba(0,0,0,0.22)`,
-          });
+        // 1. Subtle mural entrance
+        tl.to(artworkRef.current, { autoAlpha: 0.28, scale: 1, duration: 1.2, ease: 'power2.out' }, 0);
+
+        // 2. Video box subtle breathe-in
+        if (imageFrameRef.current) {
+          tl.fromTo(imageFrameRef.current,
+            { scale: 0.96 },
+            { scale: 1, duration: 0.8, ease: 'power3.out' },
+            0.1
+          );
         }
 
-        // ── PHASE 4 (0.40–0.58): Title + CTA reveal ───────────────────
-        const titleP = ease3out(remap(p, 0.40, 0.58));
-        const lineP = ease3out(remap(p, 0.58, 0.68)); // Wait until title fully forms
-        gsap.set(titleGlowRef.current, { autoAlpha: titleP, scale: 0.6 + 0.4 * titleP });
+        // 3. Title characters 3D stagger entrance
+        tl.to('.svh-title-char', {
+          autoAlpha: 1,
+          rotationX: 0,
+          scale: 1,
+          y: 0,
+          stagger: 0.022,
+          duration: 0.45,
+          ease: 'power4.out',
+          transformOrigin: '50% 100%',
+        }, 0.2);
 
-        // Prevent 1px artifact/flashing before it's supposed to reveal
-        if (p < 0.57) {
-          gsap.set('.svh-energy-line', { autoAlpha: 0, scaleX: 0 });
-        } else {
-          gsap.set('.svh-energy-line', { scaleX: lineP, autoAlpha: lineP });
+        // 4. Cinematic light sweep across the title
+        if (sweepRef.current) {
+          tl.fromTo(sweepRef.current,
+            { xPercent: -120, autoAlpha: 0, skewX: -20 },
+            { xPercent: 220, autoAlpha: 1, skewX: -20, duration: 0.6, ease: 'power3.inOut' },
+            0.3
+          );
         }
-        gsap.set('.svh-title-char', {
-          autoAlpha: titleP,
-          rotationX: 40 * (1 - titleP),
-          scale: 0.78 + 0.22 * titleP,
-          y: 12 * (1 - titleP),
-        });
-        const ctaP = ease3out(remap(p, 0.46, 0.58));
-        gsap.set(ctaBoxRef.current, { autoAlpha: ctaP, y: 20 * (1 - ctaP) });
+
+        // 5. ICONIC GOLD FLASH EFFECT on R SPORTS & CAFE characters
+        tl.to('.svh-title-char', {
+          keyframes: [
+            { color: '#F0D080', textShadow: '0 0 24px rgba(240,200,100,0.95)', duration: 0.15 },
+            { color: '#111111', textShadow: '0 0 0px transparent', duration: 0.35 },
+          ],
+          stagger: 0.015,
+        }, 0.38);
+
+        // 6. Gold energy line expands under title
+        tl.to('.svh-energy-line', {
+          scaleX: 1,
+          autoAlpha: 1,
+          duration: 0.55,
+          ease: 'expo.out',
+        }, 0.58);
+
+        // 7. PLAY & EAT Heritage Plaque reveal
+        tl.to(ctaBoxRef.current, {
+          autoAlpha: 1,
+          y: 0,
+          duration: 0.6,
+          ease: 'power3.out',
+        }, 0.65);
+
+        // 8. Scroll indicator gently fades in
+        if (scrollIndicatorRef.current) {
+          tl.fromTo(scrollIndicatorRef.current,
+            { opacity: 0, y: 10 },
+            { opacity: 0.7, y: 0, duration: 0.8, ease: 'power2.out' },
+            1.0
+          );
+        }
       };
 
-      // ── Handler for native window scroll (fallback + programmatic scroll) ──
-      const onNativeScroll = () => onScroll({ scroll: window.scrollY });
-      window.addEventListener('scroll', onNativeScroll, { passive: true });
-
-      // ── Attach to Lenis for smooth touch/wheel scroll events ──────────────
-      // Use a retry because Lenis may not be initialized yet at mount time
-      let lenis = window.__lenis;
-      let lenisRetryTimer = null;
-
-      const attachLenis = () => {
-        lenis = window.__lenis;
-        if (lenis) {
-          lenis.on('scroll', onScroll);
-          // Fire once immediately to set initial state
-          onScroll({ scroll: window.scrollY || 0 });
-        } else {
-          // Retry in 100ms
-          lenisRetryTimer = setTimeout(attachLenis, 100);
-        }
+      // Trigger animation on preloader complete (or fallback after 2.5s)
+      let started = false;
+      const onPreloaderEnd = () => {
+        if (started) return;
+        started = true;
+        setTimeout(runMobileEntrance, 120);
       };
-      attachLenis();
 
-      // Cleanup
+      window.addEventListener('rs-preloader-complete', onPreloaderEnd, { once: true });
+      const timer = setTimeout(onPreloaderEnd, 2500);
+
+      // Mobile Video Scrubbing & Playback Throttling Guard:
+      // Prevent seeking queue overflow and freeze when scrubbed or scrolled
+      let videoObserver = null;
+      let seekRafId = null;
+      const safeSeekVideo = (targetTime) => {
+        if (!videoEl || videoEl.seeking) return;
+        if (Math.abs(videoEl.currentTime - targetTime) <= 0.03) return;
+        if (seekRafId) cancelAnimationFrame(seekRafId);
+        seekRafId = requestAnimationFrame(() => {
+          if (videoEl && !videoEl.seeking) {
+            videoEl.currentTime = targetTime;
+          }
+        });
+      };
+
+      if (videoEl && videoEl.tagName === 'VIDEO') {
+        videoEl.play().catch(() => {});
+        if (typeof IntersectionObserver !== 'undefined') {
+          videoObserver = new IntersectionObserver(
+            ([entry]) => {
+              if (entry.isIntersecting) {
+                videoEl.play().catch(() => {});
+              } else {
+                videoEl.pause();
+              }
+            },
+            { threshold: 0.05 }
+          );
+          if (containerRef.current) {
+            videoObserver.observe(containerRef.current);
+          }
+        }
+      }
+
       return () => {
-        window.removeEventListener('scroll', onNativeScroll);
-        if (lenis) lenis.off('scroll', onScroll);
-        if (lenisRetryTimer) clearTimeout(lenisRetryTimer);
-        if (pinEl) {
-          pinEl.style.position = '';
-          pinEl.style.top = '';
-        }
+        window.removeEventListener('rs-preloader-complete', onPreloaderEnd);
+        clearTimeout(timer);
+        if (seekRafId) cancelAnimationFrame(seekRafId);
+        if (videoObserver) videoObserver.disconnect();
       };
     }
 
@@ -326,14 +299,14 @@ export default function ScrollVideoHero() {
           resolve();
         };
         img.onerror = resolve;
-        img.src = `/assets/hero-frames/frame_${(index + 1).toString().padStart(5, '0')}.jpg`;
+        img.src = `/assets/hero-frames/frame_${(index + 1).toString().padStart(5, '0')}.webp`;
       });
     };
 
     // Progressive priority loading:
-    // Stride keyframes (every 15th frame across 0..902) load first so ANY scroll position has a frame immediately
+    // Stride keyframes (every 5th frame across 0..902) load first so ANY scroll position has a frame immediately
     let cancelled = false;
-    const STRIDE = 15;
+    const STRIDE = 5;
     const keyframes = [];
     for (let i = 0; i < totalFrames; i += STRIDE) {
       keyframes.push(i);
@@ -344,7 +317,7 @@ export default function ScrollVideoHero() {
 
     const loadRemaining = async (startIdx) => {
       if (cancelled || startIdx >= totalFrames) return;
-      const end = Math.min(startIdx + 25, totalFrames);
+      const end = Math.min(startIdx + 30, totalFrames);
       const batch = [];
       for (let i = startIdx; i < end; i++) {
         if (!images[i]) batch.push(loadFrame(i));
@@ -353,7 +326,7 @@ export default function ScrollVideoHero() {
         await Promise.all(batch);
       }
       if (!cancelled && end < totalFrames) {
-        setTimeout(() => loadRemaining(end), 20);
+        setTimeout(() => loadRemaining(end), 10);
       }
     };
 
@@ -492,8 +465,8 @@ export default function ScrollVideoHero() {
       );
 
       tl.fromTo(sweepRef.current,
-        { left: '-50%', x: 0, autoAlpha: 0, skewX: -20 },
-        { left: '150%', x: 0, autoAlpha: 1, skewX: -20, duration: 0.06, ease: 'power3.inOut' },
+        { xPercent: -150, autoAlpha: 0, skewX: -20 },
+        { xPercent: 250, autoAlpha: 1, skewX: -20, duration: 0.06, ease: 'power3.inOut' },
         0.755
       );
 
@@ -546,17 +519,17 @@ export default function ScrollVideoHero() {
       style={{
         '--mx': 0,
         '--my': 0,
-        height: isMobile ? '350vh' : '500vh',
+        height: isMobile ? '100svh' : '500vh',
       }}
     >
-      <div ref={pinRef} className="w-full h-[100dvh] relative overflow-hidden bg-cream">
+      <div ref={pinRef} className={`w-full ${isMobile ? 'h-[100svh]' : 'h-screen'} relative overflow-hidden bg-cream`} style={{ contain: isMobile ? 'layout style paint' : 'none' }}>
 
         {/* ── Ambient dust particles ───────────────────────────────────────── */}
         <div
           className="absolute inset-0 pointer-events-none z-0 overflow-hidden"
           style={{ transform: isMobile ? 'none' : 'translate3d(calc(var(--mx)*5px),calc(var(--my)*5px),0)' }}
         >
-          {DUST_PARTICLES.map(({ id, w, left, top, delay, animClass }) => (
+          {!isMobile && DUST_PARTICLES.map(({ id, w, left, top, delay, animClass }) => (
             <div key={id}
               className={`absolute rounded-full bg-darkText ${animClass}`}
               style={{
@@ -583,6 +556,8 @@ export default function ScrollVideoHero() {
             <img
               ref={muralImgRef}
               alt=""
+              fetchPriority="high"
+              decoding="async"
               className="w-full h-full pointer-events-none mix-blend-multiply"
               style={{ objectFit: 'cover', transform: 'translateZ(0)' }}
             />
@@ -593,9 +568,9 @@ export default function ScrollVideoHero() {
         <div className="absolute inset-0 w-full h-full z-10 pointer-events-none">
           <div
             ref={imageFrameRef}
-            className="absolute left-1/2 top-1/2 overflow-hidden pointer-events-none"
+            className={`absolute left-1/2 ${isMobile ? "top-[41%]" : "top-1/2"} overflow-hidden pointer-events-none`}
             style={{
-              width: '100vw', height: '100dvh',
+              width: '100vw', height: isMobile ? '100svh' : '100vh',
               borderRadius: '0px', boxShadow: 'none',
               border: '1px solid transparent',
               willChange: 'transform, opacity, border-radius',
@@ -633,7 +608,7 @@ export default function ScrollVideoHero() {
           {/* Positioned below the video frame: video is at 50%/50% with 42-45vh height */}
           <div
             className="absolute left-0 w-full flex flex-col items-center text-center select-none px-4"
-            style={{ top: isMobile ? '76dvh' : '77dvh' }}
+            style={{ top: isMobile ? '63dvh' : '77dvh' }}
           >
             {/* Warm amber halo */}
             <div
@@ -655,7 +630,7 @@ export default function ScrollVideoHero() {
             >
               <div
                 ref={sweepRef}
-                className="hidden md:block absolute top-0 bottom-0 pointer-events-none mix-blend-screen opacity-0"
+                className="absolute top-0 bottom-0 pointer-events-none mix-blend-screen opacity-0"
                 style={{
                   width: '280px', left: 0,
                   background: 'linear-gradient(90deg, transparent 0%, rgba(255,248,220,0.7) 35%, rgba(255,230,140,0.95) 50%, rgba(255,248,220,0.7) 65%, transparent 100%)',
@@ -697,11 +672,11 @@ export default function ScrollVideoHero() {
               <div
                 className="rounded-[24px] px-6 py-5 md:py-7 flex flex-col items-center gap-3 text-center w-full"
                 style={{
-                  background: 'rgba(255, 253, 248, 0.55)',
-                  backdropFilter: 'blur(20px) saturate(1.4)',
-                  WebkitBackdropFilter: 'blur(20px) saturate(1.4)',
+                  background: isMobile ? 'rgba(255, 253, 248, 0.96)' : 'rgba(255, 253, 248, 0.55)',
+                  backdropFilter: isMobile ? 'none' : 'blur(20px) saturate(1.4)',
+                  WebkitBackdropFilter: isMobile ? 'none' : 'blur(20px) saturate(1.4)',
                   border: '1px solid rgba(181, 138, 85, 0.25)',
-                  boxShadow: '0 8px 32px rgba(0,0,0,0.08), 0 0 0 1px rgba(255,255,255,0.3) inset',
+                  boxShadow: isMobile ? '0 4px 16px rgba(0,0,0,0.06)' : '0 8px 32px rgba(0,0,0,0.08), 0 0 0 1px rgba(255,255,255,0.3) inset',
                 }}
               >
                 {/* Heritage Plaque Style */}

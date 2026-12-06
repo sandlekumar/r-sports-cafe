@@ -10,6 +10,10 @@ export default function TurfPage() {
         title="Turf Booking in Thoothukudi | R Sports & Cafe"
         description="Book your sports turf in Thoothukudi at R Sports & Cafe. Choose your preferred time, gather your team and enjoy your game."
         canonical="/turf"
+        breadcrumbs={[
+          { name: "Home", path: "/" },
+          { name: "Turf Booking", path: "/turf" },
+        ]}
       />
       <SmoothScroll>
         <Turf />

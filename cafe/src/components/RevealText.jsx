@@ -32,16 +32,23 @@ export default function RevealText({
       if (animated) return;
       animated = true;
 
+      const isMobile = typeof window !== 'undefined' && window.innerWidth < 768;
+      const animDuration = isMobile ? Math.min(duration, 0.45) : duration;
+      const animStagger = isMobile ? Math.min(stagger, 0.018) : stagger;
+      const animTilt = isMobile ? 15 : 35;
+      const animScale = isMobile ? 0.92 : 0.85;
+      const animY = isMobile ? 6 : 10;
+
       gsap.fromTo(
         chars,
-        { opacity: 0, rotationX: 35, scale: 0.85, y: 10 },
+        { opacity: 0, rotationX: animTilt, scale: animScale, y: animY },
         {
           opacity: 1,
           rotationX: 0,
           scale: 1,
           y: 0,
-          stagger: stagger,
-          duration: duration,
+          stagger: animStagger,
+          duration: animDuration,
           ease: 'power3.out',
           transformOrigin: '50% 100%',
           delay: delay,
@@ -56,6 +63,7 @@ export default function RevealText({
     };
 
     if (typeof IntersectionObserver !== 'undefined') {
+      const isMobile = typeof window !== 'undefined' && window.innerWidth < 768;
       const observer = new IntersectionObserver(
         ([entry]) => {
           if (entry.isIntersecting) {
@@ -63,7 +71,7 @@ export default function RevealText({
             observer.disconnect();
           }
         },
-        { threshold: 0.1, rootMargin: '50px 0px 0px 0px' }
+        { threshold: 0.08, rootMargin: isMobile ? '120px 0px 60px 0px' : '50px 0px 0px 0px' }
       );
       observer.observe(el);
 

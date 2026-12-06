@@ -7,7 +7,7 @@ import './admin.css';
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
-    <BrowserRouter>
+    <BrowserRouter basename="/admin">
       <Routes>
         <Route path="/login" element={<AdminLogin />} />
         <Route path="/*" element={<AdminDashboard />} />

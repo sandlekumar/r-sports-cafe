@@ -1,5 +1,5 @@
 export const apiClient = async (endpoint, options = {}) => {
-  const baseUrl = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+  const baseUrl = import.meta.env.VITE_API_URL || '/api';
   
   const defaultHeaders = {
     'Content-Type': 'application/json',

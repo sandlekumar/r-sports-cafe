@@ -1,4 +1,6 @@
 User-agent: *
 Allow: /
+Disallow: /cancel-booking
+Disallow: /api/
 
 Sitemap: https://rsportscafe.com/sitemap.xml

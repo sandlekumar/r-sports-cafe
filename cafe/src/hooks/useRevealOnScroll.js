@@ -1,6 +1,11 @@
 import { useCallback, useRef } from 'react';
 
-export function useRevealOnScroll({ threshold = 0.15, rootMargin = '0px 0px -10% 0px' } = {}) {
+export function useRevealOnScroll({
+  threshold = 0.08,
+  rootMargin = typeof window !== 'undefined' && window.innerWidth < 768
+    ? '0px 0px 60px 0px'
+    : '0px 0px -8% 0px',
+} = {}) {
   const observer = useRef(null);
 
   const ref = useCallback((node) => {

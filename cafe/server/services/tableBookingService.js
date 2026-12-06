@@ -208,6 +208,8 @@ const createTableBooking = async (data) => {
       date,
       time,
       guests,
+      tableName: resolvedTable?.name,
+      areaName: resolvedTable?.area?.name || (resolvedTable?.area ? 'Seating Area' : undefined),
       cancellationToken,
     });
     

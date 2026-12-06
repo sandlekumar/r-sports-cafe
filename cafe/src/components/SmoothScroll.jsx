@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react';
 import Lenis from 'lenis';
+import 'lenis/dist/lenis.css';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 
@@ -7,7 +8,31 @@ gsap.registerPlugin(ScrollTrigger);
 
 export default function SmoothScroll({ children }) {
   useEffect(() => {
+    // 1. Prevent Mobile Address Bar Resize Jerk:
+    // Mobile browsers expand/collapse the address bar on scroll direction change (especially scroll up),
+    // which triggers vertical-only resize events.
+    // Configure ScrollTrigger to ignore mobile vertical resize and remove 'resize' from autoRefreshEvents.
+    ScrollTrigger.config({
+      ignoreMobileResize: true,
+      autoRefreshEvents: 'visibilitychange,DOMContentLoaded,load',
+    });
+
+    // Ensure ScrollTrigger touch normalization is strictly disabled to prevent touch hijacking
+    if (typeof ScrollTrigger.normalizeScroll === 'function') {
+      ScrollTrigger.normalizeScroll(false);
+    }
+
+    let lastWidth = typeof window !== 'undefined' ? window.innerWidth : 0;
     const refresh = () => ScrollTrigger.refresh();
+
+    // Only refresh ScrollTrigger if the WIDTH actually changed (e.g. orientation change or window resize).
+    // This stops ScrollTrigger.refresh() from running when scrolling up in reverse on mobile.
+    const handleResize = () => {
+      if (window.innerWidth !== lastWidth) {
+        lastWidth = window.innerWidth;
+        ScrollTrigger.refresh();
+      }
+    };
 
     if (document.fonts?.ready) {
       document.fonts.ready.then(refresh);
@@ -18,39 +43,43 @@ export default function SmoothScroll({ children }) {
       if (!img.complete) img.addEventListener('load', refresh, { once: true });
     });
 
-    window.addEventListener('resize', refresh);
-    window.addEventListener('orientationchange', refresh);
+    window.addEventListener('resize', handleResize, { passive: true });
+    window.addEventListener('orientationchange', refresh, { passive: true });
 
-    const timers = [100, 500, 1000, 2000].map((ms) => setTimeout(refresh, ms));
+    // Only run multi-stage refresh timers on desktop (>= 768px).
+    // On mobile, delayed refresh timers fire mid-touch-scroll and cause stutter.
+    const timers = (typeof window !== 'undefined' && window.innerWidth >= 768)
+      ? [100, 500, 1000, 2000].map((ms) => setTimeout(refresh, ms))
+      : [];
 
     return () => {
-      window.removeEventListener('resize', refresh);
+      window.removeEventListener('resize', handleResize);
       window.removeEventListener('orientationchange', refresh);
       timers.forEach(clearTimeout);
     };
   }, []);
 
   useEffect(() => {
-    // Use native 120Hz/60Hz touch momentum on mobile screens (< 768px) to eliminate mobile scroll lag.
-    // Lenis is kept on desktop for ultra-smooth mouse wheel scrolling.
-    if (window.innerWidth < 768) {
-      ScrollTrigger.config({ autoRefreshEvents: 'visibilitychange,DOMContentLoaded,load,resize' });
+    // Strictly disable Lenis on mobile devices (< 768px) so mobile uses native
+    // hardware-accelerated touch momentum without any touch scroll hijacking.
+    if (typeof window !== 'undefined' && window.innerWidth < 768) {
       return;
     }
 
     const lenis = new Lenis({
-      duration: 1.1,
+      duration: 1.0,
       easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
       orientation: 'vertical',
       gestureOrientation: 'vertical',
       smoothWheel: true,
       smoothTouch: false,
+      syncTouch: false,
       touchMultiplier: 1,
-      wheelMultiplier: 1.2,
+      wheelMultiplier: 1.0,
       infinite: false,
     });
 
-    // Synchronize ScrollTrigger with Lenis
+    // Synchronize ScrollTrigger with Lenis on desktop
     lenis.on('scroll', ScrollTrigger.update);
 
     // Coordinate GSAP ticker with Lenis raf
@@ -60,7 +89,7 @@ export default function SmoothScroll({ children }) {
     gsap.ticker.add(updateGsap);
 
     // Enable GSAP lag smoothing to smoothly absorb frame drops
-    gsap.ticker.lagSmoothing(0);
+    gsap.ticker.lagSmoothing(500, 33);
 
     // Expose lenis and ScrollTrigger globally
     window.__lenis = lenis;
@@ -74,18 +103,9 @@ export default function SmoothScroll({ children }) {
     };
   }, []);
 
-  useEffect(() => {
-    const syncScrollTrigger = () => ScrollTrigger.update();
-    const onTouchEnd = () => ScrollTrigger.refresh();
-
-    window.addEventListener('scroll', syncScrollTrigger, { passive: true });
-    window.addEventListener('touchend', onTouchEnd, { passive: true });
-
-    return () => {
-      window.removeEventListener('scroll', syncScrollTrigger);
-      window.removeEventListener('touchend', onTouchEnd);
-    };
-  }, []);
+  // Removed redundant scroll listener on mobile:
+  // On mobile without Lenis, GSAP ScrollTrigger already handles native scroll listeners directly
+  // with internal tick synchronization. Calling ScrollTrigger.update() in a separate RAF caused double-fire stutter.
 
   return <>{children}</>;
 }

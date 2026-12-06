@@ -1,9 +1,9 @@
 import { Helmet } from "react-helmet-async";
 
 const LocalBusinessSchema = () => {
-  const schema = {
+  const businessSchema = {
     "@context": "https://schema.org",
-    "@type": ["CafeOrCoffeeShop", "Restaurant"],
+    "@type": ["CafeOrCoffeeShop", "Restaurant", "SportsActivityLocation"],
 
     name: "R SPORTS & CAFE",
 
@@ -13,7 +13,7 @@ const LocalBusinessSchema = () => {
 
     address: {
       "@type": "PostalAddress",
-      streetAddress: "SNR Nagar, 4/4, Caldwell Colony",
+      streetAddress: "Annammal College Opposite, Thiruchendur Road",
       addressLocality: "Thoothukudi",
       addressRegion: "Tamil Nadu",
       postalCode: "628003",
@@ -36,13 +36,27 @@ const LocalBusinessSchema = () => {
       "Continental",
       "Coffee",
       "Pizza",
-      "Desserts"
+      "Desserts",
+      "Burgers",
+      "Pasta"
     ],
 
-    image: "https://rsportscafe.com/r-sports-cafe-thoothukudi.jpg",
+    hasMenu: "https://rsportscafe.com/menu",
+    acceptsReservations: "True",
+    paymentAccepted: "Cash, Credit Card, UPI, Google Pay, PhonePe",
+    currenciesAccepted: "INR",
+
+    sameAs: [
+      "https://book.playspots.in/venues/r-sports-cafe-tiruchendur-main-road-tuticorin"
+    ],
+
+    image: [
+      "https://rsportscafe.com/r-sports-cafe-thoothukudi.jpg",
+      "https://rsportscafe.com/og-image.png"
+    ],
 
     description:
-      "R Sports & Cafe in Thoothukudi combines a premium cafe, food, coffee, desserts and sports facilities in one destination.",
+      "R Sports & Cafe in Thoothukudi combines a premier floodlit sports turf, artisanal cafe, specialty coffee, gourmet burgers, pizza, desserts and private event celebration space.",
 
     openingHoursSpecification: [
       {
@@ -72,10 +86,52 @@ const LocalBusinessSchema = () => {
     ]
   };
 
+  const faqSchema = {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: [
+      {
+        "@type": "Question",
+        name: "How can I book the sports turf at R Sports & Cafe in Thoothukudi?",
+        acceptedAnswer: {
+          "@type": "Answer",
+          text: "You can book your sports turf slot online through the Turf section on rsportscafe.com or via the PlaySpots app."
+        }
+      },
+      {
+        "@type": "Question",
+        name: "Can I reserve a table in advance at R Sports & Cafe?",
+        acceptedAnswer: {
+          "@type": "Answer",
+          text: "Yes, you can easily reserve a table online on our website at rsportscafe.com/book-table for dining, family outings, and friends get-togethers."
+        }
+      },
+      {
+        "@type": "Question",
+        name: "What are the opening hours of R Sports & Cafe?",
+        acceptedAnswer: {
+          "@type": "Answer",
+          text: "We are open Monday to Friday from 11:00 AM to 10:00 PM, Saturday from 11:00 AM to 11:00 PM, and Sunday from 9:30 AM to 11:00 PM."
+        }
+      },
+      {
+        "@type": "Question",
+        name: "Can we host birthday parties or private events at R Sports & Cafe?",
+        acceptedAnswer: {
+          "@type": "Answer",
+          text: "Yes, R Sports & Cafe provides exclusive event hosting for birthdays, anniversaries, corporate gatherings, and private parties with customized food and arrangements."
+        }
+      }
+    ]
+  };
+
   return (
     <Helmet>
       <script type="application/ld+json">
-        {JSON.stringify(schema)}
+        {JSON.stringify(businessSchema)}
+      </script>
+      <script type="application/ld+json">
+        {JSON.stringify(faqSchema)}
       </script>
     </Helmet>
   );

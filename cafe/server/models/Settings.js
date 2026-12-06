@@ -62,6 +62,15 @@ const settingsSchema = new mongoose.Schema(
     contactEmail: {
       type: String,
     },
+    // Christmas Holiday Theme Settings
+    christmasThemeEnabled: {
+      type: Boolean,
+      default: true,
+    },
+    christmasTargetDate: {
+      type: String,
+      default: '2026-12-25T00:00:00',
+    },
   },
   {
     timestamps: true,

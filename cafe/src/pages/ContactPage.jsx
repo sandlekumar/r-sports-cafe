@@ -15,8 +15,12 @@ export default function ContactPage() {
     <div className="min-h-screen bg-[#070709] text-[#F7F5EF] font-sans antialiased selection:bg-[#D4AF37] selection:text-black">
       <SEO
         title="Contact R Sports & Cafe | Thoothukudi"
-        description="Find R Sports & Cafe at Caldwell Colony, Thoothukudi. Get directions, contact us or make your booking online."
+        description="Find R Sports & Cafe opposite Annammal College on Thiruchendur Road, Thoothukudi. Get directions, contact us or make your booking online."
         canonical="/contact"
+        breadcrumbs={[
+          { name: "Home", path: "/" },
+          { name: "Contact & Location", path: "/contact" },
+        ]}
       />
       
       

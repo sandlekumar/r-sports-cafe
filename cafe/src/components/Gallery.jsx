@@ -4,7 +4,7 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 
 gsap.registerPlugin(ScrollTrigger);
 
-// Asset URL strings — Vite hashes at build time. The IntersectionObserver
+// Asset URL strings Ã¢â‚¬â€ Vite hashes at build time. The IntersectionObserver
 // below withholds src assignment until the section nears the viewport.
 const img1 = new URL('../assets/tasteandplay/gallery-1.webp', import.meta.url).href;
 const img2 = new URL('../assets/tasteandplay/gallery-2.webp', import.meta.url).href;
@@ -58,10 +58,12 @@ export default function Gallery() {
   const mobileTrackRef = useRef(null);
   const [mobileActive, setMobileActive] = useState(0);
   const [desktopActive, setDesktopActive] = useState(0);
-  const [isMobile, setIsMobile] = useState(false);
+  const [isMobile, setIsMobile] = useState(() => (
+    typeof window !== 'undefined' ? window.innerWidth < 768 : false
+  ));
   const timelineRef = useRef(null);
 
-  // ── Deferred src assignment for all 5 gallery images ──
+  // Ã¢â€â‚¬Ã¢â€â‚¬ Deferred src assignment for all 5 gallery images Ã¢â€â‚¬Ã¢â€â‚¬
   // Don't set src at all until the section is near the viewport. loading="lazy"
   // is unreliable when Suspense may trigger the render before scroll begins.
   useEffect(() => {
@@ -70,9 +72,18 @@ export default function Gallery() {
     const observer = new IntersectionObserver(
       ([entry]) => {
         if (entry.isIntersecting) {
-          // Assign src to every mounted img ref in one pass
+          // Assign src and refresh ScrollTrigger once loaded
+          let loaded = 0;
           imageRefs.current.forEach((img, i) => {
-            if (img && !img.src) img.src = galleryItems[i]?.src ?? '';
+            if (img && !img.src) {
+              img.onload = () => {
+                loaded++;
+                if (loaded === imageRefs.current.length) {
+                  ScrollTrigger.refresh();
+                }
+              };
+              img.src = galleryItems[i]?.src ?? '';
+            }
           });
 
           // Masonry stagger reveal for the cards
@@ -101,30 +112,54 @@ export default function Gallery() {
   }, []);
 
   useEffect(() => {
-    const checkMobile = () => setIsMobile(window.innerWidth < 768);
-    checkMobile();
-    window.addEventListener('resize', checkMobile);
-    return () => window.removeEventListener('resize', checkMobile);
+    let resizeTimer = null;
+    let lastW = typeof window !== 'undefined' ? window.innerWidth : 0;
+    const handleResize = () => {
+      if (window.innerWidth === lastW) return;
+      lastW = window.innerWidth;
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(() => {
+        const mobile = window.innerWidth < 768;
+        setIsMobile(mobile);
+        if (mobile && timelineRef.current) {
+          if (timelineRef.current.scrollTrigger) {
+            timelineRef.current.scrollTrigger.kill(true);
+          }
+          timelineRef.current.kill();
+          timelineRef.current = null;
+        }
+      }, 150);
+    };
+    handleResize();
+    window.addEventListener('resize', handleResize, { passive: true });
+    return () => {
+      window.removeEventListener('resize', handleResize);
+      clearTimeout(resizeTimer);
+    };
   }, []);
 
   useEffect(() => {
-    if (isMobile) return; // Use native snap carousel on mobile for smooth touch sliding
+    if (isMobile || (typeof window !== 'undefined' && window.innerWidth < 768)) {
+      return;
+    }
 
     const container = containerRef.current;
     const trigger = triggerRef.current;
     if (!container || !trigger) return;
 
-    const totalWidth = container.scrollWidth;
-    const viewportWidth = window.innerWidth;
-    const scrollVal = totalWidth - viewportWidth;
+    const getScrollDistance = () => {
+      if (!container) return 0;
+      return Math.max(0, container.scrollWidth - window.innerWidth);
+    };
 
     const mainTl = gsap.timeline({
       scrollTrigger: {
         trigger: trigger,
         start: 'top top',
-        end: `+=${scrollVal * 1.2}`,
+        end: () => `+=${getScrollDistance()}`,
         scrub: 1,
         pin: true,
+        anticipatePin: 1,
         invalidateOnRefresh: true,
         onUpdate: (self) => {
           const idx = Math.min(
@@ -137,7 +172,7 @@ export default function Gallery() {
     });
 
     mainTl.to(container, {
-      x: -scrollVal,
+      x: () => -getScrollDistance(),
       ease: 'none',
     });
 
@@ -164,7 +199,12 @@ export default function Gallery() {
 
     return () => {
       clearTimeout(timeout);
-      ScrollTrigger.getAll().forEach(t => t.kill());
+      if (mainTl) {
+        if (mainTl.scrollTrigger) {
+          mainTl.scrollTrigger.kill(true);
+        }
+        mainTl.kill();
+      }
       timelineRef.current = null;
     };
   }, [isMobile]);
@@ -291,7 +331,7 @@ export default function Gallery() {
       {!isMobile ? (
         <div
           ref={containerRef}
-          className="flex h-full items-center pl-32 pr-[30vw] gap-24 whitespace-nowrap will-change-transform"
+          className="flex h-full items-center pl-32 pr-20 md:pr-32 gap-24 whitespace-nowrap will-change-transform"
         >
           <div className="flex-shrink-0 w-[32vw]" />
           {galleryItems.map((item, idx) => (
@@ -305,6 +345,7 @@ export default function Gallery() {
                 <img
                   ref={(el) => (imageRefs.current[idx] = el)}
                   alt={item.title}
+                  loading="lazy"
                   decoding="async"
                   className="absolute inset-0 w-full h-full object-cover transition-transform duration-700 ease-out will-change-transform group-hover:scale-105"
                 />
@@ -345,6 +386,7 @@ export default function Gallery() {
                   <img
                     ref={(el) => (imageRefs.current[idx] = el)}
                     alt={item.title}
+                    loading="lazy"
                     decoding="async"
                     className="w-full h-full object-cover"
                   />
@@ -406,7 +448,7 @@ export default function Gallery() {
         </div>
       )}
 
-      {/* ─── Animated Desktop Side Navigation Arrows ("<" and ">") ─── */}
+      {/* Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬ Animated Desktop Side Navigation Arrows ("<" and ">") Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬ */}
       {!isMobile && (
         <>
           {/* Left Side Arrow ("<") */}

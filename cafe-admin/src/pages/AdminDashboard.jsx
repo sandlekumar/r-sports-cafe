@@ -223,6 +223,8 @@ export default function AdminDashboard() {
 
   /* ── All original state preserved exactly ─────────────────────────────── */
   const [stats, setStats] = useState(null);
+  const [christmasThemeEnabled, setChristmasThemeEnabled] = useState(true);
+  const [themeUpdating, setThemeUpdating] = useState(false);
   const [bookings, setBookings] = useState([]);
   const [tablesData, setTablesData] = useState({ areas: [], tables: [] });
   const [customers, setCustomers] = useState([]);
@@ -267,6 +269,8 @@ export default function AdminDashboard() {
   const [reelDeleteConfirm, setReelDeleteConfirm] = useState(null);
   const [reelVideoUploadId, setReelVideoUploadId] = useState(null);
   const reelVideoInputRef = useRef(null);
+  const [reelUploading, setReelUploading] = useState(false);
+  const [reelVideoPreview, setReelVideoPreview] = useState('');
 
   /* ── Tables State ─────────────────────────────────────────────────────── */
   const [showTableModal, setShowTableModal] = useState(false);
@@ -303,18 +307,56 @@ export default function AdminDashboard() {
   const fetchDashboardData = async (silent = false) => {
     if (!silent) setLoading(true);
     try {
-      const [statsRes, bookingsRes, tablesRes, customersRes] = await Promise.all([
-        fetch(`${API_BASE_URL}/admin/overview`, { headers: getHeaders() }),
-        fetch(`${API_BASE_URL}/admin/table-bookings?status=${statusFilter}&search=${search}`, { headers: getHeaders() }),
-        fetch(`${API_BASE_URL}/admin/tables`, { headers: getHeaders() }),
-        fetch(`${API_BASE_URL}/admin/customers`, { headers: getHeaders() }),
-      ]);
-      if (statsRes.ok)    { const d = await statsRes.json();    if (d.success) setStats(d.data); }
-      if (bookingsRes.ok) { const d = await bookingsRes.json(); if (d.success) setBookings(d.data); }
-      if (tablesRes.ok)   { const d = await tablesRes.json();   if (d.success) setTablesData(d.data); }
-      if (customersRes.ok){ const d = await customersRes.json();if (d.success) setCustomers(d.data); }
+      if (!silent) {
+        // Initial load: fetch all
+        const [statsRes, bookingsRes, tablesRes, customersRes] = await Promise.all([
+          fetch(`${API_BASE_URL}/admin/overview`, { headers: getHeaders() }),
+          fetch(`${API_BASE_URL}/admin/table-bookings?status=${statusFilter}&search=${search}`, { headers: getHeaders() }),
+          fetch(`${API_BASE_URL}/admin/tables`, { headers: getHeaders() }),
+          fetch(`${API_BASE_URL}/admin/customers`, { headers: getHeaders() }),
+        ]);
+        if (statsRes.ok)    { const d = await statsRes.json();    if (d.success) setStats(d.data); }
+        if (bookingsRes.ok) { const d = await bookingsRes.json(); if (d.success) setBookings(d.data); }
+        if (tablesRes.ok)   { const d = await tablesRes.json();   if (d.success) setTablesData(d.data); }
+        if (customersRes.ok){ const d = await customersRes.json();if (d.success) setCustomers(d.data); }
+      } else {
+        // Polling tick: only refresh active tab data to conserve bandwidth and avoid rate limits
+        if (activeTab === 'overview') {
+          const res = await fetch(`${API_BASE_URL}/admin/overview`, { headers: getHeaders() });
+          if (res.ok) { const d = await res.json(); if (d.success) setStats(d.data); }
+        } else if (activeTab === 'bookings') {
+          const res = await fetch(`${API_BASE_URL}/admin/table-bookings?status=${statusFilter}&search=${search}`, { headers: getHeaders() });
+          if (res.ok) { const d = await res.json(); if (d.success) setBookings(d.data); }
+        } else if (activeTab === 'tables') {
+          const res = await fetch(`${API_BASE_URL}/admin/tables`, { headers: getHeaders() });
+          if (res.ok) { const d = await res.json(); if (d.success) setTablesData(d.data); }
+        } else if (activeTab === 'customers') {
+          const res = await fetch(`${API_BASE_URL}/admin/customers`, { headers: getHeaders() });
+          if (res.ok) { const d = await res.json(); if (d.success) setCustomers(d.data); }
+        }
+      }
     } catch (err) { console.error('Failed to load dashboard data:', err); }
     finally { if (!silent) setLoading(false); }
+  };
+
+  const prevUnreadCountRef = useRef(0);
+  const playNotificationChime = () => {
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      const ctx = new AudioCtx();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(587.33, ctx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(880, ctx.currentTime + 0.15);
+      gain.gain.setValueAtTime(0.2, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.4);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.45);
+    } catch (_) {}
   };
 
   const fetchNotifications = async () => {
@@ -323,8 +365,13 @@ export default function AdminDashboard() {
       if (res.ok) {
         const d = await res.json();
         if (d.success) {
+          const newCount = d.data?.unreadCount || 0;
+          if (newCount > prevUnreadCountRef.current && prevUnreadCountRef.current > 0) {
+            playNotificationChime();
+          }
+          prevUnreadCountRef.current = newCount;
           setNotifications(d.data?.notifications || []);
-          setUnreadCount(d.data?.unreadCount || 0);
+          setUnreadCount(newCount);
         }
       }
     } catch (err) {
@@ -392,14 +439,49 @@ export default function AdminDashboard() {
     finally { setReelsLoading(false); }
   };
 
+  const fetchThemeSettings = async () => {
+    try {
+      const res = await fetch(`${API_BASE_URL}/admin/theme`, { headers: getHeaders() });
+      if (res.ok) {
+        const d = await res.json();
+        if (d.success && typeof d.data?.christmasThemeEnabled === 'boolean') {
+          setChristmasThemeEnabled(d.data.christmasThemeEnabled);
+        }
+      }
+    } catch (err) {
+      console.warn('Failed to load theme settings:', err);
+    }
+  };
+
+  const handleToggleChristmasTheme = async () => {
+    setThemeUpdating(true);
+    const newState = !christmasThemeEnabled;
+    try {
+      const res = await fetch(`${API_BASE_URL}/admin/theme`, {
+        method: 'PATCH',
+        headers: getHeaders(),
+        body: JSON.stringify({ christmasThemeEnabled: newState }),
+      });
+      const d = await res.json();
+      if (d.success) {
+        setChristmasThemeEnabled(newState);
+      }
+    } catch (err) {
+      console.error('Failed to update theme:', err);
+    } finally {
+      setThemeUpdating(false);
+    }
+  };
+
   // Live polling: refresh data and notifications every 15 seconds
   useEffect(() => {
     fetchDashboardData();
     fetchNotifications();
+    fetchThemeSettings();
     const timer = setInterval(() => {
       fetchDashboardData(true);
       fetchNotifications();
-    }, 15000);
+    }, 8000);
     return () => clearInterval(timer);
   }, [activeTab, statusFilter, search]);
 
@@ -602,12 +684,16 @@ export default function AdminDashboard() {
   const openCreateReelModal = () => {
     setEditingReel(null);
     setReelForm(BLANK_REEL_FORM);
+    setReelVideoPreview('');
+    setReelUploading(false);
     setReelFormError('');
     setShowReelModal(true);
   };
 
   const openEditReelModal = (item) => {
     setEditingReel(item);
+    setReelVideoPreview(item.videoUrl || item.src || '');
+    setReelUploading(false);
     setReelForm({
       caption: item.caption || '',
       handle: item.handle || '@rsports.cafe',
@@ -623,8 +709,16 @@ export default function AdminDashboard() {
   };
 
   const handleSaveReel = async () => {
+    if (reelUploading) {
+      setReelFormError('Video is still uploading and processing. Please wait...');
+      return;
+    }
     if (!reelForm.caption || !reelForm.videoUrl) {
-      setReelFormError('Caption and Video URL are required.');
+      setReelFormError('Caption and Video File are required.');
+      return;
+    }
+    if (reelForm.videoUrl.startsWith('blob:')) {
+      setReelFormError('Video is still uploading. Please wait for upload to complete.');
       return;
     }
     setReelSaving(true);
@@ -857,6 +951,29 @@ export default function AdminDashboard() {
 
           {/* Right: notifications + refresh + date */}
           <div className="flex items-center gap-2">
+            {/* Christmas Holiday Theme One-Click Toggle */}
+            <button
+              onClick={handleToggleChristmasTheme}
+              disabled={themeUpdating}
+              className="relative px-3 py-1.5 flex items-center gap-2 text-[12px] font-semibold transition-all shadow-sm rounded-xl cursor-pointer select-none active:scale-95"
+              style={{
+                background: christmasThemeEnabled
+                  ? 'linear-gradient(135deg, #6B1724 0%, #1B3B2B 100%)'
+                  : 'rgba(255, 255, 255, 0.8)',
+                color: christmasThemeEnabled ? '#F5E6A3' : '#6b7280',
+                border: christmasThemeEnabled ? '1px solid #D4AF37' : '1px solid #e5e7eb',
+                minHeight: 38,
+                boxShadow: christmasThemeEnabled ? '0 4px 15px rgba(107, 23, 36, 0.35)' : 'none',
+              }}
+              title={`Click to turn Christmas theme ${christmasThemeEnabled ? 'OFF' : 'ON'}`}
+              aria-label="Toggle Christmas Theme"
+            >
+              <span className="text-base">{christmasThemeEnabled ? '🎄' : '❄️'}</span>
+              <span className="hidden sm:inline font-sans">
+                Christmas: <strong className={christmasThemeEnabled ? "text-amber-300" : "text-gray-400"}>{christmasThemeEnabled ? 'ON' : 'OFF'}</strong>
+              </span>
+            </button>
+
             {/* Notification Bell */}
             <div className="relative" ref={notificationRef}>
               <button
@@ -1042,7 +1159,12 @@ export default function AdminDashboard() {
                         <tbody>
                           {stats?.recentBookings?.map((b) => (
                             <tr key={b._id}>
-                              <td className="font-mono font-bold text-[13px] text-violet-600 pr-4">{b.bookingNumber}</td>
+                              <td className="font-mono font-bold text-[13px] text-violet-600 pr-4">
+                                <div>{b.bookingNumber}</div>
+                                <span className={`inline-block text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded mt-0.5 ${b.isGeneral ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'}`}>
+                                  {b.isGeneral ? 'Enquiry' : 'Table Reserve'}
+                                </span>
+                              </td>
                               <td className="pr-4">
                                 <div className="font-medium text-[13px] text-[#1a1a2e]">{b.customer?.name || b.name}</div>
                                 <div className="text-[11px] text-[#9ca3af]">{b.customer?.phone || b.phone || b.email}</div>
@@ -1108,7 +1230,12 @@ export default function AdminDashboard() {
                             </tr>
                           ) : bookings.map((b) => (
                             <tr key={b._id}>
-                              <td className="font-mono font-bold text-[13px] text-violet-600 pr-4">{b.bookingNumber}</td>
+                              <td className="font-mono font-bold text-[13px] text-violet-600 pr-4">
+                                <div>{b.bookingNumber}</div>
+                                <span className={`inline-block text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded mt-0.5 ${b.isGeneral ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'}`}>
+                                  {b.isGeneral ? 'Enquiry' : 'Table Reserve'}
+                                </span>
+                              </td>
                               <td className="pr-4">
                                 <div className="font-medium text-[13px] text-[#1a1a2e]">{b.customer?.name || b.name}</div>
                                 <div className="text-[11px] text-[#9ca3af]">{b.customer?.phone || b.phone}</div>
@@ -2459,27 +2586,54 @@ export default function AdminDashboard() {
                   {/* Video URL & File Upload */}
                   <div>
                     <label className="block text-[10px] font-bold tracking-[0.16em] uppercase text-[#9ca3af] mb-1.5">
-                      Video File URL *
+                      Video File * {reelUploading && <span className="text-amber-500 font-bold ml-2 animate-pulse">Uploading to server...</span>}
                     </label>
                     <div className="flex items-center gap-3">
                       <input
                         type="text"
                         placeholder="/uploads/reels/reel-123.mp4"
                         value={reelForm.videoUrl}
+                        readOnly={reelUploading}
                         onChange={(e) => setReelForm(p => ({ ...p, videoUrl: e.target.value }))}
                         className="glass-input flex-1"
                       />
                       <label className="px-4 py-2.5 rounded-xl border border-[#D4AF37]/50 bg-[#D4AF37]/10 hover:bg-[#D4AF37]/20 text-[#1a1a2e] text-[11px] font-bold uppercase tracking-wider cursor-pointer flex items-center gap-1.5 transition-colors flex-shrink-0">
-                        🎥 Choose File
+                        {reelUploading ? '⏳ Uploading…' : '🎥 Choose File'}
                         <input
                           type="file"
                           accept="video/mp4,video/webm,video/quicktime"
+                          disabled={reelUploading}
                           className="hidden"
-                          onChange={(e) => {
+                          onChange={async (e) => {
                             const file = e.target.files?.[0];
                             if (!file) return;
-                            const blobUrl = URL.createObjectURL(file);
-                            setReelForm(p => ({ ...p, videoUrl: blobUrl }));
+                            const preview = URL.createObjectURL(file);
+                            setReelVideoPreview(preview);
+                            setReelUploading(true);
+                            setReelFormError('');
+                            try {
+                              const formData = new FormData();
+                              formData.append('video', file);
+                              const res = await fetch(`${API_BASE_URL}/admin/reels/upload-video`, {
+                                method: 'POST',
+                                headers: getAuthHeaders(),
+                                body: formData,
+                              });
+                              const d = await res.json();
+                              if (d.success && d.data?.videoUrl) {
+                                setReelForm(p => ({
+                                  ...p,
+                                  videoUrl: d.data.videoUrl,
+                                  thumbnailUrl: d.data.thumbnailUrl || p.thumbnailUrl,
+                                }));
+                              } else {
+                                setReelFormError(d.error?.message || 'Video upload failed.');
+                              }
+                            } catch (uploadErr) {
+                              setReelFormError('Network error uploading reel video.');
+                            } finally {
+                              setReelUploading(false);
+                            }
                           }}
                         />
                       </label>
@@ -2487,10 +2641,10 @@ export default function AdminDashboard() {
                   </div>
 
                   {/* Inline Live Video Reel Preview */}
-                  {reelForm.videoUrl && (
+                  {(reelVideoPreview || reelForm.videoUrl) && (
                     <div className="p-3 rounded-2xl bg-[#09090b] border border-[#D4AF37]/40 flex items-center gap-4">
                       <video
-                        src={reelForm.videoUrl.startsWith('http') || reelForm.videoUrl.startsWith('blob:') || reelForm.videoUrl.startsWith('/src') ? reelForm.videoUrl : `${SERVER_BASE_URL}${reelForm.videoUrl}`}
+                        src={reelVideoPreview || (reelForm.videoUrl.startsWith('http') || reelForm.videoUrl.startsWith('/src') ? reelForm.videoUrl : `${SERVER_BASE_URL}${reelForm.videoUrl}`)}
                         autoPlay
                         loop
                         muted
@@ -2502,7 +2656,7 @@ export default function AdminDashboard() {
                           🎬 Live Reel Video Preview
                         </span>
                         <p className="text-[11px] text-[#9ca3af] leading-relaxed">
-                          This clip will loop seamlessly in the 3D Carousel and Fullscreen viewer on the site.
+                          {reelUploading ? 'Uploading & transcoding video for smooth playback...' : (reelForm.videoUrl && !reelForm.videoUrl.startsWith('blob:') ? '✓ Video uploaded successfully to server!' : 'Ready to save.')}
                         </p>
                       </div>
                     </div>

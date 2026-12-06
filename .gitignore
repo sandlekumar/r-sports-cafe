@@ -3,4 +3,6 @@ dist/
 build/
 .env
 .env.*
+*.tar.gz
+email-diagnostic-result.txt
 .DS_Store

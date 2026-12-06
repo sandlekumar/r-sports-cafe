@@ -1,6 +1,6 @@
 import React, { StrictMode, Suspense } from 'react'
 import { createRoot } from 'react-dom/client'
-import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom'
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import { HelmetProvider } from 'react-helmet-async'
 import { AnimatePresence } from 'framer-motion'
 import './index.css'
@@ -44,24 +44,27 @@ const LazyHome = ({ children }) => (
   </Suspense>
 );
 
-// Animated routes wrapper — uses useLocation for exit animations
+// Routes wrapper — each sub-page handles its own PageTransition smoothly without deadlock
 function AnimatedRoutes() {
   const location = useLocation();
 
   return (
-    <AnimatePresence mode="wait">
-      <Routes location={location} key={location.pathname}>
-        <Route path="/" element={<LazyHome><App /></LazyHome>} />
-        <Route path="/turf" element={<Lazy><TurfPage /></Lazy>} />
-        <Route path="/menu" element={<Lazy><MenuPage /></Lazy>} />
-        <Route path="/events" element={<Lazy><EventsPage /></Lazy>} />
-        <Route path="/gallery" element={<Lazy><GalleryPage /></Lazy>} />
-        <Route path="/contact" element={<Lazy><ContactPage /></Lazy>} />
-        <Route path="/book-table" element={<Lazy><TableBooking /></Lazy>} />
-        <Route path="/cancel-booking" element={<Lazy><CancelBookingPage /></Lazy>} />
-        <Route path="*" element={<Lazy><NotFoundPage /></Lazy>} />
-      </Routes>
-    </AnimatePresence>
+    <Routes location={location}>
+      <Route path="/" element={<LazyHome><App /></LazyHome>} />
+      <Route path="/turf" element={<Lazy><TurfPage /></Lazy>} />
+      <Route path="/menu" element={<Lazy><MenuPage /></Lazy>} />
+      <Route path="/events" element={<Lazy><EventsPage /></Lazy>} />
+      <Route path="/gallery" element={<Lazy><GalleryPage /></Lazy>} />
+      <Route path="/contact" element={<Lazy><ContactPage /></Lazy>} />
+      <Route path="/book-table" element={<Lazy><TableBooking /></Lazy>} />
+      <Route path="/table-booking" element={<Navigate to="/book-table" replace />} />
+      <Route path="/table-reservation" element={<Navigate to="/book-table" replace />} />
+      <Route path="/booking" element={<Navigate to="/book-table" replace />} />
+      <Route path="/reserve" element={<Navigate to="/book-table" replace />} />
+      <Route path="/reservation" element={<Navigate to="/book-table" replace />} />
+      <Route path="/cancel-booking" element={<Lazy><CancelBookingPage /></Lazy>} />
+      <Route path="*" element={<Lazy><NotFoundPage /></Lazy>} />
+    </Routes>
   );
 }
 

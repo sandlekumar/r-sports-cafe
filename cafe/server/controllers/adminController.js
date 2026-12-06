@@ -314,7 +314,7 @@ exports.updateBookingStatus = async (req, res, next) => {
 
     await BookingHistory.create({
       booking: booking._id,
-      action: 'STATUS_CHANGE',
+      action: 'STATUS_CHANGED',
       oldValue: { status: oldStatus },
       newValue: { status },
       note: note || `Status updated to ${status} via Admin Dashboard`,
@@ -499,6 +499,58 @@ exports.getAllCustomers = async (req, res, next) => {
     res.json({
       success: true,
       data: customers,
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+/**
+ * GET /api/admin/theme
+ * Returns current seasonal/Christmas theme settings
+ */
+exports.getThemeSettings = async (req, res, next) => {
+  try {
+    const Settings = require('../models/Settings');
+    const settings = await Settings.getSettings();
+    res.json({
+      success: true,
+      data: {
+        christmasThemeEnabled: settings.christmasThemeEnabled ?? true,
+        christmasTargetDate: settings.christmasTargetDate || '2026-12-25T00:00:00',
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+/**
+ * PATCH /api/admin/theme
+ * Updates seasonal/Christmas theme toggle
+ */
+exports.updateThemeSettings = async (req, res, next) => {
+  try {
+    const Settings = require('../models/Settings');
+    const settings = await Settings.getSettings();
+    const { christmasThemeEnabled, christmasTargetDate } = req.body;
+    
+    if (typeof christmasThemeEnabled === 'boolean') {
+      settings.christmasThemeEnabled = christmasThemeEnabled;
+    }
+    if (christmasTargetDate) {
+      settings.christmasTargetDate = christmasTargetDate;
+    }
+    
+    await settings.save();
+    
+    res.json({
+      success: true,
+      data: {
+        christmasThemeEnabled: settings.christmasThemeEnabled,
+        christmasTargetDate: settings.christmasTargetDate,
+      },
+      message: `Christmas theme ${settings.christmasThemeEnabled ? 'ENABLED' : 'DISABLED'} successfully`,
     });
   } catch (err) {
     next(err);
